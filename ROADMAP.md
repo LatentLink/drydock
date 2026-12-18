@@ -1,0 +1,25 @@
+# Drydock Roadmap
+
+**Canonical sequence, status, dependencies, and exit gates for Drydock engineering.** Detailed phase narrative remains in [docs/planning/roadmap.md](docs/planning/roadmap.md); requirements are canonical in [docs/requirements/requirements.md](docs/requirements/requirements.md) (`DD-REQ-*`); active tasks are in [TASKS.md](TASKS.md).
+
+## Current position
+
+- Docs vault and base repo setup complete; Order-0 O0-02 resolved: Drydock owns `drydock-model/v1`; Quay owns no registry/manifest schema in v1; engine descriptors stay adapter-derived; Convoy validates offline and fails closed if `adapter.Descriptor()` is absent.
+- v1 assumes fixed models/no fine-tuning (`Q95`; `Q24`/`Q25` open); untrusted-update verification is a Drydock/Convoy supply-chain obligation (digest + provenance + cross-artifact agreement).
+- **Active next:** Phase 0/1 tasks in [TASKS.md](TASKS.md) for the laptop vertical slice.
+
+## Phases
+
+| ID | Phase | Scope | Depends on | Exit gate | Status |
+|---|---|---|---|---|---|
+| **D0** | Contracts and scope lock | `drydock-model/v1` schema/validator/fixtures; per-adapter mapping notes (llama.cpp subprocess/http_external); fixed-model/no-fine-tune boundary | Order-0 O0-02 | Spec/interface tests reviewed; no blocking ambiguity | **In progress (active next)** |
+| **D1** | Resolver, cache, verifier | Pinned `hf://` + local-mirror source parser/resolver; content-addressed cache layout/quota/resume; index/shard hash/size/provenance verification; token redaction | D0 | Offline fixtures pass; corrupt/partial cache fail-closed; no runtime network path | **Active next** |
+| **D2** | Inspection, variants, conversion | Tokenizer/chat-template extraction from produced artifact; text-only guard; prefer existing GGUF; optional safetensors→GGUF boundary with pinned toolchain; native/export variant specs | D1 | Fixture/mock conversion tests; unsupported modalities/architectures fail explicitly | Planned |
+| **D3** | Model-artifact spec, CLI, bundles, Convoy integration | `cmd/drydock` resolve/fetch/prepare/verify/bundle; deterministic offline bundles/retention/rollback; Convoy laptop-slice integration | D0–D2 | Offline end-to-end workflow; Convoy offline validation/descriptor ownership preserved; evidence recorded | Planned |
+| **D4** | Hardening and future variants | Supply-chain signatures/gated mirrors/DTN automation; Keel/Mandate hooks; direct-safetensors/VLM research; scale/disk stress | D3 | Accepted hardening requirements verified/evidence recorded | Planned |
+
+## Constraints
+
+- Do not emit `engine.ModelDescriptor`; do not import Quay runtime internals, Linkport internals, or vendor transports in core.
+- Network access only in explicit prepare/fetch; runtime is offline and never downloads/changes models.
+- v1 text-only; `certification_claim: none` (deployment/productization extra, not a DICE mandate).

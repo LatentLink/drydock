@@ -6,6 +6,8 @@ tags: [drydock, roadmap, planning]
 
 # Drydock Roadmap
 
+Canonical sequence/status/exit gates live in [ROADMAP.md](../../ROADMAP.md); active task queue is [TASKS.md](../../TASKS.md). This document remains the detailed phase narrative.
+
 Status: docs-first scaffold; no implementation yet. Order 0 core contract decisions in Quay/Linkport/PASO may affect the model-artifact spec and Convoy integration.
 
 ## Phase 0 — Contracts and scope lock
