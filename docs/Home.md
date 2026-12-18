@@ -23,7 +23,7 @@ Drydock is **not** an inference runtime, policy engine, coordinator, controller,
 
 ## Status
 
-Docs-first scaffold. API/CLI/config shapes in [Usage](usage/quickstart.md) are planned v1 contracts; no runtime behavior should be claimed until implementation and tests exist.
+D0 `model_spec` (`drydock-model/v1` types, strict decoding, validation, fixtures) is implemented. CLI/cache/source adapters remain planned; do not claim runtime behavior beyond `model_spec` until implemented and tested.
 
 Core related projects:
 

@@ -42,7 +42,7 @@ func TestDecodeInvalidFixtures(t *testing.T) {
 		file    string
 		wantErr string
 	}{
-		{"invalid_unknown_field.json", "unknown field"},
+		{"invalid_unknown_field.json", "unknown object member"},
 		{"invalid_schema_version.json", "schema_version"},
 		{"invalid_primary_digest.json", "primary artifact digest"},
 		{"invalid_primary_path.json", "no artifact location equals artifact_path"},
@@ -74,9 +74,11 @@ func TestDecodeRejectsTrailingAndMalformedJSON(t *testing.T) {
 		t.Fatalf("ReadFile(valid.json) = %v", err)
 	}
 	for name, data := range map[string]string{
-		"trailing-value": string(valid) + ` {"schema_version":"x"}`,
-		"malformed":      `{"schema_version":`,
-		"empty":          ``,
+		"trailing-value":  string(valid) + ` {"schema_version":"x"}`,
+		"malformed":       `{"schema_version":`,
+		"empty":           ``,
+		"case-variant":    strings.Replace(string(valid), `"schema_version"`, `"Schema_Version"`, 1),
+		"duplicate-field": strings.Replace(string(valid), `"model_id": "scout-model"`, `"model_id": "x", "model_id": "scout-model"`, 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := Decode([]byte(data)); err == nil {
@@ -93,6 +95,26 @@ func TestValidateRejectsInvalidMetadataAndArtifacts(t *testing.T) {
 		mutate  func(*Spec)
 		wantErr string
 	}{
+		{
+			name:    "uppercase digest",
+			mutate:  func(s *Spec) { s.Hash = "sha256:" + strings.Repeat("A", 64); s.Artifacts[0].Digest = s.Hash },
+			wantErr: "lowercase sha256:<64-hex>",
+		},
+		{
+			name:    "primary format mismatch",
+			mutate:  func(s *Spec) { s.Artifacts[0].Format = "safetensors" },
+			wantErr: "primary artifact format",
+		},
+		{
+			name:    "primary quantization mismatch",
+			mutate:  func(s *Spec) { s.Artifacts[0].Quantization = "q8_0" },
+			wantErr: "primary artifact quantization",
+		},
+		{
+			name:    "duplicate artifact location",
+			mutate:  func(s *Spec) { s.Artifacts[1].Location = s.Artifacts[0].Location },
+			wantErr: "location duplicates",
+		},
 		{
 			name:    "empty model id",
 			mutate:  func(s *Spec) { s.ModelID = " " },
@@ -147,13 +169,6 @@ func TestValidateRejectsInvalidMetadataAndArtifacts(t *testing.T) {
 			name:    "artifact negative size",
 			mutate:  func(s *Spec) { s.Artifacts[0].SizeBytes = -1 },
 			wantErr: "size_bytes must be non-negative",
-		},
-		{
-			name: "multiple primary artifacts",
-			mutate: func(s *Spec) {
-				s.Artifacts[1].Location = s.ArtifactPath
-			},
-			wantErr: "multiple artifacts have location equal to artifact_path",
 		},
 		{
 			name:    "tokenizer empty name",

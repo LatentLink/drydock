@@ -1,28 +1,17 @@
 package model_spec
 
 import (
-	"bytes"
-	"encoding/json"
-	"errors"
+	"encoding/json/v2"
 	"fmt"
-	"io"
 )
 
 // Decode strictly decodes and validates one JSON drydock-model/v1 spec.
-// Unknown fields and trailing JSON values are rejected.
+// Unknown/misspelled fields, duplicate keys, and trailing JSON values are
+// rejected (stdlib encoding/json/v2; case-sensitive member matching).
 func Decode(data []byte) (Spec, error) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
 	var spec Spec
-	if err := decoder.Decode(&spec); err != nil {
+	if err := json.Unmarshal(data, &spec, json.RejectUnknownMembers(true)); err != nil {
 		return Spec{}, fmt.Errorf("model_spec: decode: %w", err)
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
-		if err == nil {
-			return Spec{}, errors.New("model_spec: decode: unexpected trailing JSON value")
-		}
-		return Spec{}, fmt.Errorf("model_spec: decode trailing value: %w", err)
 	}
 	if err := spec.Validate(); err != nil {
 		return Spec{}, err

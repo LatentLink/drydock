@@ -6,7 +6,7 @@ tags: [drydock, usage, cli, huggingface, safetensors, offline]
 
 # Drydock Quickstart and Planned CLI Contracts
 
-Status: **planned v1** (not implemented); code has not been implemented yet. Commands/flags below are the target UX for implementation and tests.
+Status: **planned v1 CLI contracts**; `model_spec` is implemented, CLI/cache/source adapters are not. Commands/flags below are the target UX for implementation and tests.
 
 ## Planned commands
 

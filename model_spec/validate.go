@@ -36,6 +36,7 @@ func (s Spec) Validate() error {
 		return fmt.Errorf("model_spec: artifacts must not be empty")
 	}
 	seen := make(map[string]struct{}, len(s.Artifacts))
+	seenLocations := make(map[string]struct{}, len(s.Artifacts))
 	primaryIndex := -1
 	for i, artifact := range s.Artifacts {
 		if err := validateArtifact(i, artifact); err != nil {
@@ -45,6 +46,10 @@ func (s Spec) Validate() error {
 			return fmt.Errorf("model_spec: artifacts[%d].id duplicates %q", i, artifact.ID)
 		}
 		seen[artifact.ID] = struct{}{}
+		if _, ok := seenLocations[artifact.Location]; ok {
+			return fmt.Errorf("model_spec: artifacts[%d].location duplicates %q", i, artifact.Location)
+		}
+		seenLocations[artifact.Location] = struct{}{}
 		if artifact.Location == s.ArtifactPath {
 			if primaryIndex != -1 {
 				return fmt.Errorf("model_spec: multiple artifacts have location equal to artifact_path %q", s.ArtifactPath)
@@ -58,6 +63,12 @@ func (s Spec) Validate() error {
 	primary := s.Artifacts[primaryIndex]
 	if primary.Digest != s.Hash {
 		return fmt.Errorf("model_spec: primary artifact digest %q does not equal hash %q", primary.Digest, s.Hash)
+	}
+	if primary.Format != s.Format {
+		return fmt.Errorf("model_spec: primary artifact format %q does not equal format %q", primary.Format, s.Format)
+	}
+	if s.Quantization != "" && primary.Quantization != s.Quantization {
+		return fmt.Errorf("model_spec: primary artifact quantization %q does not equal quantization %q", primary.Quantization, s.Quantization)
 	}
 	if s.Tokenizer != nil {
 		if strings.TrimSpace(s.Tokenizer.Name) == "" {
@@ -105,11 +116,15 @@ func validateArtifact(index int, artifact Artifact) error {
 func validateSHA256(field, value string) error {
 	const prefix = "sha256:"
 	if !strings.HasPrefix(value, prefix) {
-		return fmt.Errorf("model_spec: %s must use sha256:<64-hex> format", field)
+		return fmt.Errorf("model_spec: %s must use lowercase sha256:<64-hex> format", field)
 	}
-	decoded, err := hex.DecodeString(strings.TrimPrefix(value, prefix))
+	hexValue := strings.TrimPrefix(value, prefix)
+	if strings.ToLower(hexValue) != hexValue {
+		return fmt.Errorf("model_spec: %s must use lowercase sha256:<64-hex> format", field)
+	}
+	decoded, err := hex.DecodeString(hexValue)
 	if err != nil || len(decoded) != 32 {
-		return fmt.Errorf("model_spec: %s must use sha256:<64-hex> format", field)
+		return fmt.Errorf("model_spec: %s must use lowercase sha256:<64-hex> format", field)
 	}
 	return nil
 }

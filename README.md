@@ -12,4 +12,4 @@ Drydock is a deployment/productization component, not an inference runtime and n
 - Detailed phase notes: [`docs/planning/roadmap.md`](docs/planning/roadmap.md)
 - DICE relationship: [`docs/program/dice-alignment.md`](docs/program/dice-alignment.md)
 
-Status: docs-first scaffold; implementation has not started.
+Status: D0 `model_spec` implementation complete; D1 source/cache/verify and CLI pending.
