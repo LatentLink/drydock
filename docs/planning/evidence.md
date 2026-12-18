@@ -43,3 +43,10 @@ Do not claim commands/tests pass until run and recorded.
 - Verification: Drydock `task check` passed (20 Markdown files + 7 checker tests, archtest/depguard smoke included); Convoy `task docs:links` passed (21 Markdown files + 7 tests); coord/convoy/drydock relative link scan found 0 missing links.
 - Reviewer follow-up fixes: narrowed ADR-0002 to stdlib + `registry/` for source adapters (future third-party SDKs require explicit license-vetted dependency policy + gates); clarified adapter manifest-digest enforcement vs core `verify/` content checks; aligned pinned-tag/floating-ref wording; added D0 canonical spec fields including `source`/`model_id`/`version`/`format`/`quantization` and exact `models[].source` == spec `source` contract; added source-adapter archtest/depguard rules (registry-only) + smoke fixtures; updated ADR-0001/0002 status/date; aligned remaining HF-only wording.
 - Re-verified: Drydock `task check` passed (14 depguard smoke cases including source-adapters allow/deny; archtest includes source adapter + top-level `hf` rejection; 20 Markdown files + 7 checker tests).
+
+## 2026-12-18 — D0 `dd-model-spec-schema` implementation
+
+- Added `model_spec/` stdlib-only `drydock-model/v1` types, strict `Decode` (`DisallowUnknownFields` + trailing-value rejection), validation, and fixtures under `model_spec/testdata/` (valid + unknown-field/schema/primary-digest/primary-path/duplicate-id/hash-format/missing-source/no-artifacts negatives).
+- Validation covers canonical required fields (`schema_version`, `source`, `model_id`, `version`, `format`, `artifact_path`, `hash`, `provenance.source`), sha256 digest shape, unique artifact IDs, exact primary-artifact `location == artifact_path`/`digest == hash`, non-primary digest non-comparison, artifact size/metadata, and tokenizer/chat-template/license metadata.
+- Removed `dd-model-spec-schema` from `TASKS.md`; D1 is active next.
+- Verification: `task check` passed (14 depguard smoke cases, archtest, test -race, build, workflows, docs links 20 files + 7 tests); `task cover` 91.8% (threshold 75.0%).

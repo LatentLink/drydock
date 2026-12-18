@@ -8,14 +8,14 @@ tags: [drydock, roadmap, planning]
 
 Canonical sequence/status/exit gates live in [ROADMAP.md](../../ROADMAP.md); active task queue is [TASKS.md](../../TASKS.md). This document remains the detailed phase narrative.
 
-Status: docs-first scaffold; no implementation yet. Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning). Source port/adapters decided in [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
+Status: D0 `model_spec` implemented and verified; D1 source port/cache/verifier active next. Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning). Source port/adapters decided in [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
 
 ## Phase 0 — Contracts and scope lock (D0)
 
 - Model-artifact spec ownership decided (O0-02): Drydock owns `drydock-model/v1`; D0 defines types + validator + fixtures (no emission yet); mapping to Convoy node manifest/Quay llama.cpp adapter config remains to finalize per engine adapter.
 - Quay OQ-26 resolved/deferred (O0-02): adapter-derived descriptor rule, fail-closed `Descriptor()` handling in Convoy, fixed models/no fine-tuning (`Q95`; `Q24`/`Q25` open), and untrusted-update supply-chain verification via digest+provenance+cross-artifact agreement.
 - Define HF pinning/verification requirements and pinned toolchain packaging plan.
-- **Exit:** spec and interface tests documented; no unresolved blocking contract ambiguity.
+- **Exit:** spec and interface tests documented; no unresolved blocking contract ambiguity. **Complete:** `model_spec` strict decode/validate + fixtures implemented (`model_spec/`; `task check`, coverage 91.8%).
 
 ## Phase 1 — Resolver, cache, and verifier (D1)
 

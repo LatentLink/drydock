@@ -1,0 +1,53 @@
+{
+  "schema_version": "drydock-model/v1",
+  "source": "hf://org/model@abc123def",
+  "model_id": "scout-model",
+  "version": "1.0.0",
+  "variant": "gguf-q4_k_m",
+  "format": "gguf",
+  "quantization": "q4_k_m",
+  "artifact_path": "/var/lib/drydock/artifacts/scout/model.gguf",
+  "hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "tokenizer": {
+    "name": "tokenizer",
+    "version": "model",
+    "vocab_size": 32000
+  },
+  "chat_template": {
+    "name": "chat-template",
+    "version": "model",
+    "format": "jinja"
+  },
+  "license": {
+    "spdx": "Apache-2.0",
+    "name": "Apache License 2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0"
+  },
+  "provenance": {
+    "source": "hf://org/model@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "version": "1.0.0",
+    "digest": "sha256:source-revision-digest",
+    "notes": "fixture"
+  },
+  "artifacts": [
+    {
+      "id": "gguf-q4",
+      "kind": "weights",
+      "platform": "linux-amd64",
+      "format": "gguf",
+      "quantization": "q4_k_m",
+      "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "location": "/var/lib/drydock/artifacts/scout/model.gguf",
+      "size_bytes": 1024
+    },
+    {
+      "id": "tokenizer",
+      "kind": "tokenizer",
+      "platform": "any",
+      "format": "json",
+      "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "location": "/var/lib/drydock/artifacts/scout/tokenizer.json",
+      "size_bytes": 12
+    }
+  ]
+}
