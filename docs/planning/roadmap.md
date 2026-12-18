@@ -10,8 +10,8 @@ Status: docs-first scaffold; no implementation yet. Order 0 core contract decisi
 
 ## Phase 0 — Contracts and scope lock
 
-- Confirm model-artifact spec schema ownership (Drydock-owned until/unless Chart is created) and mapping to Convoy node manifest/Quay llama.cpp adapter config.
-- Confirm Quay open question **OQ-26** model-artifact/manifest format expectations, adapter-derived descriptor rule, and no-fine-tuning boundary (`Q24`/`Q25`/`Q95`).
+- Model-artifact spec ownership decided (O0-02): Drydock owns `drydock-model/v1`; Quay owns no registry/manifest schema in v1; mapping to Convoy node manifest/Quay llama.cpp adapter config remains to finalize per engine adapter.
+- Quay OQ-26 resolved/deferred (O0-02): adapter-derived descriptor rule, fail-closed `Descriptor()` handling in Convoy, fixed models/no fine-tuning (`Q95`; `Q24`/`Q25` open), and untrusted-update supply-chain verification via digest+provenance+cross-artifact agreement.
 - Define HF pinning/verification requirements and pinned toolchain packaging plan.
 - **Exit:** spec and interface tests documented; no unresolved blocking contract ambiguity.
 
