@@ -23,7 +23,7 @@ Drydock is **not** an inference runtime, policy engine, coordinator, controller,
 
 ## Status
 
-D0 `model_spec` (`drydock-model/v1` types, strict decoding, validation, fixtures) is implemented. CLI/cache/source adapters remain planned; do not claim runtime behavior beyond `model_spec` until implemented and tested.
+D0–D2 core packages are implemented: `model_spec`, `registry` source port + HF/local adapters, `cache`, `verify`, `inspect`, and `convert` selection/GGUF boundary. D3 CLI/emission/bundles/Convoy integration remains planned; do not claim CLI/runtime-prepare behavior until implemented and tested.
 
 Core related projects:
 

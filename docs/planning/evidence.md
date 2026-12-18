@@ -61,3 +61,10 @@ Do not claim commands/tests pass until run and recorded.
 - Added `verify/`: verifies cached object hashes/sizes fail-closed, requires/checks `model.safetensors.index.json` weight_map/shard presence/size totals, extracts partial license/provenance config metadata, and ensures errors do not echo corrupt content/secrets; fixtures under `verify/testdata/`.
 - Dependency compliance: source adapters import stdlib + `registry` only; core packages stdlib/own core only; archtest/depguard pass; no top-level `hf` package.
 - Verification: `task check` passed (14 smoke cases, archtest, race tests, build, workflows, docs links 20 files + 7 tests); `task cover` 84.0% (threshold 75.0%). Removed completed D1 tasks; D2 next.
+
+## 2026-12-18 — D2 `dd-inspect-artifacts` and `dd-variant-convert-boundary` implementation
+
+- Added `inspect/`: stdlib-only `LoadDir`/`Inspect(fs.FS)`; requires/parses config.json, extracts model_type/architecture/vocab size/provenance; rejects vision/audio/video/multimodal configs/modalities; derives Tokenizer metadata from tokenizer_config.json/tokenizer.json + config vocab size; derives ChatTemplate from chat_template.jinja or tokenizer_config and fails on mismatch; extracts config/README frontmatter license; no overclaim when optional metadata missing. Fixtures under inspect/testdata; added inspect to archtest coreRoots.
+- Added `convert/`: deterministic `SelectVariant` preferring existing GGUF, explicit format/quantization match; architecture matrix (llama/mistral/qwen2/gemma) rejecting multimodal/unknown; `PrepareGGUF` pinned Python `convert_hf_to_gguf.py` + `llama-quantize` command boundary with injectable `CommandRunner`, deterministic output paths, toolchain version report, fail-closed output/runner validation, no shell/network. Mock runner tests cover exact commands/failures.
+- Updated statuses/roadmap/tasks/evidence; D2 complete, D3 active next.
+- Verification: `task check` passed (14 smoke cases, archtest, race tests, build, workflows, docs links 21 files + 7 tests); `task cover` 85.0% (threshold 75.0%).

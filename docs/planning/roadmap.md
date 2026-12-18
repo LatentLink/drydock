@@ -8,7 +8,7 @@ tags: [drydock, roadmap, planning]
 
 Canonical sequence/status/exit gates live in [ROADMAP.md](../../ROADMAP.md); active task queue is [TASKS.md](../../TASKS.md). This document remains the detailed phase narrative.
 
-Status: D0 `model_spec` and D1 source port/cache/verifier implemented and verified; D2 inspection/variants/conversion next. Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning). Source port/adapters decided in [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
+Status: D0–D2 core packages implemented and verified; D3 emission/CLI/bundles/Convoy integration next. Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning). Source port/adapters decided in [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
 
 ## Phase 0 — Contracts and scope lock (D0)
 
@@ -31,7 +31,7 @@ Status: D0 `model_spec` and D1 source port/cache/verifier implemented and verifi
 - Implement tokenizer/chat-template extraction from produced artifacts (`tokenizer_config.json`/`chat_template.jinja`), architecture/config metadata, text-only modality guard.
 - Implement variant selection preferring verified existing GGUF/quantized repos; optional safetensors→GGUF conversion boundary with pinned Python toolchain + `llama-quantize`; document architecture coverage/air-gap packaging.
 - Define native-safetensors vs export-runtime variant specs without pretending conversion is unnecessary.
-- **Exit:** fixture/mock conversion tests; toolchain version/pin report; unsupported modalities/architectures fail explicitly.
+- **Exit:** fixture/mock conversion tests; toolchain version/pin report; unsupported modalities/architectures fail explicitly. **Complete:** `inspect` metadata/text-only guard + `convert` deterministic selection/GGUF pinned-runner boundary; coverage 85.0%.
 
 ## Phase 3 — Model-artifact emission, CLI, bundles, Convoy integration (D3)
 

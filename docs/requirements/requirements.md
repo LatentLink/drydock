@@ -6,7 +6,7 @@ tags: [drydock, requirements, huggingface, models]
 
 # Drydock Requirements
 
-Status: planned v1 requirements; D0 `model_spec` implemented, D1+ pending. Requirement IDs are stable; acceptance is testable/offline unless explicitly marked opt-in.
+Status: planned v1 requirements; D0–D2 core packages implemented, D3/D4 pending. Requirement IDs are stable; acceptance is testable/offline unless explicitly marked opt-in.
 
 | ID | Requirement | Acceptance / verification |
 |---|---|---|

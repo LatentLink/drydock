@@ -1,0 +1,7 @@
+{
+  "model_type": "llama",
+  "architectures": ["LlamaForCausalLM"],
+  "vocab_size": 32000,
+  "_name_or_path": "hf://org/model@rev",
+  "license": {"spdx": "Apache-2.0", "name": "Apache License 2.0"}
+}
