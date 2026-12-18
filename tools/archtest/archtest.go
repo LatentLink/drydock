@@ -19,6 +19,7 @@ var coreRoots = []string{
 	ModulePrefix + "/convert",
 	ModulePrefix + "/model_spec",
 	ModulePrefix + "/inspect",
+	ModulePrefix + "/emit",
 	ModulePrefix + "/bundle",
 }
 

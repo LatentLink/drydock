@@ -68,3 +68,11 @@ Do not claim commands/tests pass until run and recorded.
 - Added `convert/`: deterministic `SelectVariant` preferring existing GGUF, explicit format/quantization match; architecture matrix (llama/mistral/qwen2/gemma) rejecting multimodal/unknown; `PrepareGGUF` pinned Python `convert_hf_to_gguf.py` + `llama-quantize` command boundary with injectable `CommandRunner`, deterministic output paths, toolchain version report, fail-closed output/runner validation, no shell/network. Mock runner tests cover exact commands/failures.
 - Updated statuses/roadmap/tasks/evidence; D2 complete, D3 active next.
 - Verification: `task check` passed (14 smoke cases, archtest, race tests, build, workflows, docs links 21 files + 7 tests); `task cover` 85.0% (threshold 75.0%).
+
+## 2026-12-18 — D3 `dd-spec-emission` and `dd-cli-offline` implementation
+
+- Added stdlib-only `emit/`: emits validated `drydock-model/v1` specs from prepared artifacts with sha256/size artifact metadata, inspect-derived tokenizer/chat-template/license/provenance, strict model_spec validation, deterministic JSON atomic write; added to archtest coreRoots.
+- Added `bundle/`: deterministic uncompressed tar bundle (`spec.json` + `artifacts/<id>`, normalized headers) with digest-verified create/verify and fail-closed tamper/missing checks.
+- Added `cmd/drydock`: explicit HF/local source router wiring; `resolve`, `fetch` (cache objects/entry), `prepare` (offline local existing-GGUF + inspect metadata -> emitted spec), `verify` (spec/artifacts or bundle), `bundle`, `version`; flags after positionals supported; exit codes 0/1/2.
+- Added emit/bundle/CLI workflow tests; offline temp fixture exercises resolve->fetch->prepare->verify->bundle->verify. Remaining D3 task `dd-convoy-e2e-integration` added (cross-repo emitted-spec Convoy fixture + bundle retention/rollback).
+- Verification: `task check` passed (14 smoke cases, archtest, race tests, build, workflows, docs links 21 files + 7 tests); `task cover` 81.5% (threshold 75.0%).
