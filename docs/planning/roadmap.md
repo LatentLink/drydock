@@ -8,7 +8,7 @@ tags: [drydock, roadmap, planning]
 
 Canonical sequence/status/exit gates live in [ROADMAP.md](../../ROADMAP.md); active task queue is [TASKS.md](../../TASKS.md). This document remains the detailed phase narrative.
 
-Status: D0–D2 core packages implemented and verified; D3 emission/CLI/bundles implemented; D3 Convoy E2E fixture and retention/rollback active next. Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning). Source port/adapters decided in [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
+Status: D0–D3 implemented and verified, including cross-repo emitted-spec validation and bundle retention/rollback; D4 hardening and standalone private-source credentials next. Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning). Source port/adapters decided in [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
 
 ## Phase 0 — Contracts and scope lock (D0)
 
@@ -38,7 +38,7 @@ Status: D0–D2 core packages implemented and verified; D3 emission/CLI/bundles 
 - Emit/validate `drydock-model/v1` specs from prepared artifacts; implement `cmd/drydock` `resolve`/`fetch`/`prepare`/`verify`/`bundle` over packages.
 - Integrate Convoy laptop vertical slice: Drydock prepare/resolve → Convoy manifest → Quay llama.cpp adapter offline validation.
 - Implement deterministic offline bundles, retention/rollback/cleanup, audit events to Beacon when wired.
-- **Exit:** end-to-end fixture workflow; `convoy validate` validates adapter-owned descriptor only (probe↔manifest agreement in `run`/explicit `--probe`); no network at runtime; evidence recorded.
+- **Exit:** end-to-end fixture workflow; `convoy validate` validates adapter-owned descriptor only (probe↔manifest agreement in `run`/explicit `--probe`); no network at runtime; evidence recorded. **Complete:** emission/bundle/CLI + bundle retention/rollback + Drydock-emitted spec validated by Convoy `validate` (exit 0).
 
 ## Phase 4 — Hardening and future variants (D4)
 

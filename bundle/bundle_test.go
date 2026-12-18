@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LatentLink/drydock/emit"
 	"github.com/LatentLink/drydock/model_spec"
@@ -49,6 +50,57 @@ func TestBundleCreateVerifyDeterministic(t *testing.T) {
 	}
 	if verified.ModelID != spec.ModelID || verified.Hash != spec.Hash {
 		t.Fatalf("verified = %+v", verified)
+	}
+}
+
+func TestBundleRetentionAndRollbackSafety(t *testing.T) {
+	spec := fixtureSpec(t)
+	dir := t.TempDir()
+	paths := make([]string, 3)
+	for i := range paths {
+		paths[i] = filepath.Join(dir, strings.Repeat("a", i+1)+".bundle")
+		if _, err := Create(spec, paths[i]); err != nil {
+			t.Fatalf("Create(%d) = %v", i, err)
+		}
+		// Deterministic ordering via distinct modtimes.
+		when := time.Unix(1000+int64(i), 0).UTC()
+		if err := os.Chtimes(paths[i], when, when); err != nil {
+			t.Fatalf("Chtimes() = %v", err)
+		}
+	}
+	result, err := Retain(dir, 2)
+	if err != nil {
+		t.Fatalf("Retain() = %v", err)
+	}
+	if len(result.Kept) != 2 || len(result.Removed) != 1 || result.Removed[0] != paths[0] {
+		t.Fatalf("retention result = %+v", result)
+	}
+	if _, err := os.Stat(paths[0]); !os.IsNotExist(err) {
+		t.Fatalf("expired bundle still exists: %v", err)
+	}
+	if _, err := Retain(dir, 0); err == nil {
+		t.Fatal("Retain(keep=0) succeeded")
+	}
+	if _, err := Retain(filepath.Join(dir, "missing"), 1); err == nil {
+		t.Fatal("Retain(missing dir) succeeded")
+	}
+	// Failed Create must not clobber an existing bundle at the target path.
+	before, err := os.ReadFile(paths[2])
+	if err != nil {
+		t.Fatalf("ReadFile() = %v", err)
+	}
+	tampered := spec
+	tampered.Artifacts = append([]model_spec.Artifact(nil), spec.Artifacts...)
+	tampered.Artifacts[0].SizeBytes = 999
+	if _, err := Create(tampered, paths[2]); err == nil {
+		t.Fatal("Create(tampered existing path) succeeded")
+	}
+	after, err := os.ReadFile(paths[2])
+	if err != nil || string(before) != string(after) {
+		t.Fatalf("existing bundle changed on failed Create: %v", err)
+	}
+	if _, err := Verify(paths[2]); err != nil {
+		t.Fatalf("Verify(existing after failed Create) = %v", err)
 	}
 }
 

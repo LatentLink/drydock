@@ -76,3 +76,10 @@ Do not claim commands/tests pass until run and recorded.
 - Added `cmd/drydock`: explicit HF/local source router wiring; `resolve`, `fetch` (cache objects/entry), `prepare` (offline local existing-GGUF + inspect metadata -> emitted spec), `verify` (spec/artifacts or bundle), `bundle`, `version`; flags after positionals supported; exit codes 0/1/2.
 - Added emit/bundle/CLI workflow tests; offline temp fixture exercises resolve->fetch->prepare->verify->bundle->verify. Remaining D3 task `dd-convoy-e2e-integration` added (cross-repo emitted-spec Convoy fixture + bundle retention/rollback).
 - Verification: `task check` passed (14 smoke cases, archtest, race tests, build, workflows, docs links 21 files + 7 tests); `task cover` 81.5% (threshold 75.0%).
+
+## 2026-12-18 — D3 completion (`dd-convoy-e2e-integration`)
+
+- Added `bundle.Retain` deterministic retention (newest N by modtime/name) and rollback-safety test proving failed `Create` does not clobber an existing bundle; CLI `bundle --retain N` wires retention.
+- Cross-repo offline validation: ran `cmd/drydock prepare` on a local mirror fixture (emitted `spec.json` + `model.gguf`), then ran Convoy `validate --config` against a manifest referencing the emitted spec/artifact; Convoy returned `valid:true` (exit 0), confirming emitted spec/descriptor/path/hash/source agreement on the conv MVP path.
+- Removed completed D3 tasks; ROADMAP marks D3 complete and D4 active next (including standalone private-source credentials).
+- Verification: `task check` passed (14 smoke cases, archtest, race tests, build, workflows, docs links 21 files + 7 tests); `task cover` ~81% (threshold 75.0%).

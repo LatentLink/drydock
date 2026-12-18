@@ -301,12 +301,13 @@ func runBundle(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("bundle", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	out := fs.String("out", "", "output bundle path")
+	retain := fs.Int("retain", 0, "retain newest N .bundle files in output directory")
 	positionals, err := parseCommandFlags(fs, args)
 	if err != nil {
 		return flagCode(err)
 	}
 	if len(positionals) != 1 || strings.TrimSpace(*out) == "" {
-		fmt.Fprintln(stderr, "usage: drydock bundle <spec.json|dir> --out <bundle path>")
+		fmt.Fprintln(stderr, "usage: drydock bundle <spec.json|dir> --out <bundle path> [--retain N]")
 		return 2
 	}
 	specPath := positionals[0]
@@ -328,7 +329,16 @@ func runBundle(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "drydock bundle: %v\n", err)
 		return 1
 	}
-	return writeJSON(stdout, stderr, map[string]any{"bundle": *out, "digest": digest})
+	result := map[string]any{"bundle": *out, "digest": digest}
+	if *retain > 0 {
+		retention, retainErr := bundle.Retain(filepath.Dir(*out), *retain)
+		if retainErr != nil {
+			fmt.Fprintf(stderr, "drydock bundle: %v\n", retainErr)
+			return 1
+		}
+		result["retention"] = retention
+	}
+	return writeJSON(stdout, stderr, result)
 }
 
 func parseCommandFlags(fs *flag.FlagSet, args []string) ([]string, error) {

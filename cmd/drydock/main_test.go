@@ -48,7 +48,7 @@ func TestOfflineWorkflowCLI(t *testing.T) {
 		t.Fatalf("verify spec output = %s", out)
 	}
 	bundlePath := filepath.Join(outDir, "model.bundle")
-	if out := runOK("bundle", outDir, "--out", bundlePath); !strings.Contains(out, `"digest"`) {
+	if out := runOK("bundle", outDir, "--out", bundlePath, "--retain", "1"); !strings.Contains(out, `"digest"`) {
 		t.Fatalf("bundle output = %s", out)
 	}
 	if out := runOK("verify", bundlePath); !strings.Contains(out, `"valid":true`) {

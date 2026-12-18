@@ -10,8 +10,8 @@
 - **D0 complete:** `model_spec` implements strict `drydock-model/v1` decoding/validation + fixtures.
 - **D1 complete:** `registry/` source port + explicit router + typed errors/secret resolver; `adapters/source/hf/` and `adapters/source/local/`; `cache/` content-addressed layout/quota/resume; `verify/` index/shard/content verification + metadata extraction. `task check`/`task cover` passed (coverage 84.0%).
 - **D2 complete:** `inspect/` extracts text-model/tokenizer/chat-template/license/provenance metadata with text-only guard; `convert/` deterministic variant selection + pinned-toolchain GGUF mockable boundary; `task check`/`task cover` passed (coverage 85.0%).
-- **D3 in progress:** `emit/`, deterministic `bundle/`, and thin `cmd/drydock` offline CLI (`resolve`/`fetch`/`prepare`/`verify`/`bundle`) implemented (`task check`, coverage 81.5%); remaining: `dd-convoy-e2e-integration` (cross-repo emitted-spec fixture + bundle retention/rollback)
-- **Active next:** `dd-convoy-e2e-integration` in [TASKS.md](TASKS.md).
+- **D3 complete:** `emit/`, deterministic `bundle/` + retention/rollback safety, `cmd/drydock` offline CLI, and offline Drydock-emitted spec -> Convoy `validate` cross-repo evidence; `task check`/`task cover` passed (coverage ~81%).
+- **Active next:** D4 hardening and standalone private-source credential enhancements (task blocks to define).
 
 ## Phases
 
@@ -20,8 +20,8 @@
 | **D0** | Contracts and scope lock | `drydock-model/v1` **types + validator + fixtures (no emission yet)**; canonical field/digest/path mapping to Convoy manifest/descriptor; fixed-model/no-fine-tune boundary; stdlib-only core | Order-0 O0-02 | Spec/validation/mapping tests reviewed; no blocking ambiguity | **Complete** |
 | **D1** | Source port, resolver, cache, verifier | Source-agnostic `registry/` port + `adapters/source/hf/` (pinned `hf://` + configurable HF-compatible endpoint, gated secret refs) + `adapters/source/local/` mirror adapter; content-addressed cache layout/quota/resume (owned by source task); index/shard hash/size/provenance verification; token redaction | D0 | Offline fixtures pass incl. fake non-HF adapter proving core independence; corrupt/partial cache fail-closed; no runtime network path; core has no adapter/vendor imports | **Complete** |
 | **D2** | Inspection, variants, conversion | Tokenizer/chat-template extraction from produced artifact; text-only guard; prefer existing GGUF; optional safetensors→GGUF boundary with pinned toolchain; native/export variant specs | D1 | Fixture/mock conversion tests; unsupported modalities/architectures fail explicitly | **Complete** |
-| **D3** | Model-artifact emission, CLI, bundles, Convoy integration | Emit/validate `drydock-model/v1` specs from prepared artifacts; `cmd/drydock` resolve/fetch/prepare/verify/bundle; deterministic offline bundles/retention/rollback; Convoy laptop-slice integration | D0–D2 | Offline end-to-end workflow; Convoy offline validation/descriptor ownership preserved; evidence recorded | **In progress (emission/CLI/bundles complete; Convoy E2E/retention pending)** |
-| **D4** | Hardening and future variants | Supply-chain signatures/gated mirrors/DTN automation; optional generic static-URL adapter (explicit digest/size) and proprietary source adapter packaging; Keel/Mandate hooks; direct-safetensors/VLM research; scale/disk stress | D3 | Accepted hardening requirements verified/evidence recorded | Planned |
+| **D3** | Model-artifact emission, CLI, bundles, Convoy integration | Emit/validate `drydock-model/v1` specs from prepared artifacts; `cmd/drydock` resolve/fetch/prepare/verify/bundle; deterministic offline bundles/retention/rollback; Convoy laptop-slice integration | D0–D2 | Offline end-to-end workflow; Convoy offline validation/descriptor ownership preserved; evidence recorded | **Complete** |
+| **D4** | Hardening and future variants | Supply-chain signatures/gated mirrors/DTN automation; standalone credential resolution/private registries; optional generic static-URL adapter (explicit digest/size) and proprietary source adapter packaging; Keel/Mandate hooks; direct-safetensors/VLM research; scale/disk stress | D3 | Accepted hardening requirements verified/evidence recorded | **Active next** |
 
 ## Constraints
 

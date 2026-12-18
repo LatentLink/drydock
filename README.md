@@ -12,4 +12,4 @@ Drydock is a deployment/productization component, not an inference runtime and n
 - Detailed phase notes: [`docs/planning/roadmap.md`](docs/planning/roadmap.md)
 - DICE relationship: [`docs/program/dice-alignment.md`](docs/program/dice-alignment.md)
 
-Status: D0–D2 core packages plus D3 emission/CLI/bundles implemented; D3 Convoy end-to-end fixture and bundle retention/rollback pending.
+Status: D0–D3 implemented: core `model_spec`/source adapters/cache/verify/inspect/convert, spec emission, deterministic bundles, offline `cmd/drydock` CLI, and Convoy emitted-spec validation evidence. D4 hardening/standalone credential enhancements pending.

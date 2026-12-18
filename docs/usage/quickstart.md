@@ -6,7 +6,7 @@ tags: [drydock, usage, cli, huggingface, safetensors, offline]
 
 # Drydock Quickstart and Planned CLI Contracts
 
-Status: **planned v1 CLI contracts**; D0–D2 core packages (`model_spec`, registry/adapters, cache, verify, inspect, convert boundary) are implemented; CLI/prepare emission/bundles remain D3. Commands/flags below are the target UX for implementation and tests.
+Status: **v1 offline CLI implemented**: D0–D3 core packages, `cmd/drydock resolve/fetch/prepare/verify/bundle`, spec emission, and deterministic bundles are implemented; conversion execution remains a pinned-toolchain boundary (CLI offline prepare accepts existing GGUF).
 
 ## Planned commands
 

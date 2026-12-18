@@ -166,6 +166,62 @@ func writeEntry(writer *tar.Writer, name string, data []byte) error {
 	return nil
 }
 
+// RetentionResult reports bundle retention decisions.
+type RetentionResult struct {
+	Removed []string `json:"removed"`
+	Kept    []string `json:"kept"`
+}
+
+// Retain keeps the newest keep .bundle files in dir and removes older ones
+// deterministically (modtime, then name). Rollback safety: Create writes a
+// temporary file and never replaces the target until validation succeeds.
+func Retain(dir string, keep int) (RetentionResult, error) {
+	if keep < 1 {
+		return RetentionResult{}, errors.New("bundle: retention keep must be at least 1")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return RetentionResult{}, errors.New("bundle: retention directory does not exist")
+		}
+		return RetentionResult{}, fmt.Errorf("bundle: read retention directory: %w", err)
+	}
+	type candidate struct {
+		path    string
+		name    string
+		modTime time.Time
+	}
+	var bundles []candidate
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".bundle") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return RetentionResult{}, fmt.Errorf("bundle: stat bundle: %w", err)
+		}
+		bundles = append(bundles, candidate{path: filepath.Join(dir, entry.Name()), name: entry.Name(), modTime: info.ModTime()})
+	}
+	sort.Slice(bundles, func(i, j int) bool {
+		if !bundles[i].modTime.Equal(bundles[j].modTime) {
+			return bundles[i].modTime.After(bundles[j].modTime)
+		}
+		return bundles[i].name > bundles[j].name
+	})
+	result := RetentionResult{Removed: []string{}, Kept: []string{}}
+	for i, bundle := range bundles {
+		if i < keep {
+			result.Kept = append(result.Kept, bundle.path)
+			continue
+		}
+		if err := os.Remove(bundle.path); err != nil && !os.IsNotExist(err) {
+			return result, fmt.Errorf("bundle: remove expired bundle: %w", err)
+		}
+		result.Removed = append(result.Removed, bundle.path)
+	}
+	return result, nil
+}
+
 func marshalSpec(spec model_spec.Spec) ([]byte, error) {
 	data, err := json.Marshal(spec, json.Deterministic(true))
 	if err != nil {
