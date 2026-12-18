@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// ModulePrefix is the Go module import path prefix for mandate packages.
+// ModulePrefix is the Go module import path prefix for drydock packages.
 const ModulePrefix = "github.com/LatentLink/drydock"
 
 var coreRoots = []string{

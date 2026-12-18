@@ -6,7 +6,7 @@ tags: [drydock, usage, cli, huggingface, safetensors, offline]
 
 # Drydock Quickstart and Planned CLI Contracts
 
-Status: **planned v0**; code has not been implemented yet. Commands/flags below are the target UX for implementation and tests.
+Status: **planned v1** (not implemented); code has not been implemented yet. Commands/flags below are the target UX for implementation and tests.
 
 ## Planned commands
 
@@ -18,13 +18,13 @@ drydock resolve hf://org/model@<revision>
 drydock fetch hf://org/model@<revision> --cache /var/lib/drydock/cache
 
 # Prepare a runtime variant (e.g. GGUF for llama.cpp), pinned toolchain
-drydock prepare hf://org/model@<revision> --format gguf --quant q4_k_m   --cache /var/lib/drydock/cache --out /var/lib/quay/models/scout
+drydock prepare hf://org/model@<revision> --format gguf --quant q4_k_m   --cache /var/lib/drydock/cache --out /var/lib/drydock/artifacts/scout
 
 # Verify a local cache or bundle offline
-drydock verify /var/lib/quay/models/scout
+drydock verify /var/lib/drydock/artifacts/scout
 
 # Create an offline/sneakernet/DTN bundle
-drydock bundle /var/lib/quay/models/scout --out /media/transfer/scout.bundle
+drydock bundle /var/lib/drydock/artifacts/scout --out /media/transfer/scout.bundle
 
 # List cached/resolved model specs
 drydock list --cache /var/lib/drydock/cache
@@ -38,19 +38,33 @@ drydock list --cache /var/lib/drydock/cache
   "source": "hf://org/model@<pinned-revision>",
   "model_id": "scout-model",
   "version": "1.0.0",
+  "variant": "gguf-q4_k_m",
   "format": "gguf",
   "quantization": "q4_k_m",
-  "artifact_path": "/var/lib/quay/models/scout/model.gguf",
+  "artifact_path": "/var/lib/drydock/artifacts/scout/model.gguf",
   "hash": "sha256:...",
   "tokenizer": {"name": "...", "version": "...", "vocab_size": 32000},
   "chat_template": {"name": "...", "version": "...", "format": "..."},
   "license": {"spdx": "...", "name": "...", "url": "..."},
-  "provenance": {"source": "hf://...", "version": "...", "digest": "..."},
-  "artifacts": [{"id": "gguf-q4_k_m", "kind": "weights", "platform": "linux-amd64", "format": "gguf", "quantization": "q4_k_m", "digest": "sha256:...", "size_bytes": 0}]
+  "provenance": {"source": "hf://...", "version": "...", "digest": "sha256:source-revision-digest"},
+  "artifacts": [{"id": "gguf-q4_k_m", "kind": "weights", "platform": "linux-amd64", "format": "gguf", "quantization": "q4_k_m", "digest": "sha256:...", "location": "/var/lib/drydock/artifacts/scout/model.gguf", "size_bytes": 0}]
 }
 ```
 
 This is **not** a Quay `engine.ModelDescriptor`; Convoy/engine adapter constructs and validates that descriptor offline.
+
+### Spec ↔ Convoy manifest ↔ descriptor mapping (O0-02)
+
+| Drydock spec field | Convoy manifest field | Adapter descriptor field |
+|---|---|---|
+| `hash` (authoritative primary artifact digest) | `models[].hash` | `Hash` |
+| `artifacts[].digest` (primary == `hash`) | cross-artifact check | `Artifacts[].Digest` (validated against `Hash`) |
+| `artifact_path` | `models[].engine.model_path` | `Artifacts[].Location` |
+| `artifacts[].location` (primary == `artifact_path`) | cross-artifact path check | `Artifacts[].Location` |
+| `format`/`quantization` | adapter config fields | descriptor quantization/format expectations |
+| tokenizer/chat_template | verified inputs | adapter `Config` inputs |
+
+`provenance.digest` is optional upstream/source metadata, not the authoritative artifact digest. Convoy `validate` compares declared values only; content re-hashing is Drydock `verify` at prepare time.
 
 ## Offline/air-gapped workflow
 

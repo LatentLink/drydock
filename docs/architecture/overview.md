@@ -60,16 +60,16 @@ Drydock resolver ──► verifier ──► local cache/mirror ──► artif
 
 - **Convoy**: consumes Drydock artifact specs/resolved paths for node-manifest `models[]`; `convoy validate` constructs the selected engine adapter offline and validates the adapter-owned descriptor only (no probes/side effects); probe↔manifest agreement runs in `convoy run` after load/warm or explicit `convoy validate --probe`.
 - **Quay**: engine adapters load local artifacts; Quay does not import Drydock or fetch models at runtime.
-- **Keyring**: supplies HF/gated-repo tokens and credentials as secret references; tokens must not be logged or embedded in specs.
-- **Keel**: optional local storage encryption/retention for cache and bundles.
-- **Mandate**: license/purpose-rights policy enforcement; Drydock records license/provenance metadata.
-- **Beacon**: audit/provenance events for prepare/fetch/verify/convert actions.
-- **Chart**: only if a shared cross-product schema package is later needed; Drydock owns its artifact-spec model until then.
+- **Keyring** (planned): supplies HF/gated-repo tokens and credentials as secret references; tokens must not be logged or embedded in specs.
+- **Keel** (planned): optional local storage encryption/retention for cache and bundles.
+- **Mandate** (planned): license/purpose-rights policy enforcement; Drydock records license/provenance metadata.
+- **Beacon** (planned): audit/provenance events for prepare/fetch/verify/convert actions.
+- **Chart** (planned, optional): only if a shared cross-product schema package is later needed; Drydock owns its artifact-spec model until then.
 - **Linkport/PASO**: no core dependency; deployment/transport not Drydock's concern.
 
 ## Dependency direction
 
-Drydock is an independent Go module (`github.com/LatentLink/drydock`). It must not import Quay runtime internals, Linkport internals, or vendor transport stacks. It may depend on standard library/approved local tooling and expose pure Go types/packages; optional adapter packages may depend on public contracts if required, but core model-spec/cache/verify/convert logic stays independent.
+Drydock is an independent Go module (`github.com/LatentLink/drydock`). It must not import Quay runtime internals, Linkport internals, or vendor transport stacks. Core packages depend on the standard library only (`encoding/json` + `DisallowUnknownFields`, no third-party schema libraries); external conversion tooling is invoked as a pinned subprocess at prepare time, not imported as a Go dependency. Optional adapter packages may depend on public contracts if required, but core model-spec/cache/verify/convert logic stays independent.
 
 ## V1 scope and constraints
 

@@ -23,11 +23,11 @@ Drydock is **not** an inference runtime, policy engine, coordinator, controller,
 
 ## Status
 
-Docs-first scaffold. API/CLI/config shapes in [Usage](usage/quickstart.md) are planned v0 contracts; no runtime behavior should be claimed until implementation and tests exist.
+Docs-first scaffold. API/CLI/config shapes in [Usage](usage/quickstart.md) are planned v1 contracts; no runtime behavior should be claimed until implementation and tests exist.
 
 Core related projects:
 
 - [Quay](https://github.com/LatentLink/quay) — onboard inference runtime and engine seam
 - [Linkport](https://github.com/LatentLink/linkport) — local adaptor contract/endpoint/ports/conformance
 - [PASO](https://github.com/LatentLink/paso) — external P2P/overlay transport
-- `LatentLink/convoy` (planned repo; publish before linking) — single-entrypoint node launcher and node-manifest owner
+- `LatentLink/convoy` — single-entrypoint node launcher and node-manifest owner
