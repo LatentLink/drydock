@@ -83,3 +83,11 @@ Do not claim commands/tests pass until run and recorded.
 - Cross-repo offline validation: ran `cmd/drydock prepare` on a local mirror fixture (emitted `spec.json` + `model.gguf`), then ran Convoy `validate --config` against a manifest referencing the emitted spec/artifact; Convoy returned `valid:true` (exit 0), confirming emitted spec/descriptor/path/hash/source agreement on the conv MVP path.
 - Removed completed D3 tasks; ROADMAP marks D3 complete and D4 active next (including standalone private-source credentials).
 - Verification: `task check` passed (14 smoke cases, archtest, race tests, build, workflows, docs links 21 files + 7 tests); `task cover` ~81% (threshold 75.0%).
+
+## 2026-12-18 — D4 `dd-standalone-credentials-and-fetch` implementation
+
+- CLI credentials: `--credential-ref` wired to `registry.SecretResolver`; `env:NAME` and permission-checked `file:PATH` resolvers; unsupported schemes fail closed; tokens never logged/spec/cache/bundle (test asserts no token in output).
+- Streaming/resumable cache: `cache.Store.DownloadObject` (range opener, `.partial` resume offset, expected size/digest verify, atomic commit), `ObjectSize`, and read-only `EntryFS` over cache entries.
+- CLI fetch streams LFS digests with resume; CLI prepare supports fetched HF/private HF-compatible cache entries (select existing GGUF, stream object to output, inspect metadata via `EntryFS`, emit spec with cache-derived metadata).
+- Tests: cache download resume/error/EntryFS; private HF-compatible httptest auth fetch→prepare→verify workflow with token redaction; credential resolver env/file/permission tests; quickstart docs standalone private registry flow.
+- Verification: `task check` passed (14 smoke cases, archtest, race tests, build, workflows, docs links 21 files + 7 tests); `task cover` 81.4% (threshold 75.0%).

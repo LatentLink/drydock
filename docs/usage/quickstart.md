@@ -6,7 +6,28 @@ tags: [drydock, usage, cli, huggingface, safetensors, offline]
 
 # Drydock Quickstart and Planned CLI Contracts
 
-Status: **v1 offline CLI implemented**: D0–D3 core packages, `cmd/drydock resolve/fetch/prepare/verify/bundle`, spec emission, and deterministic bundles are implemented; conversion execution remains a pinned-toolchain boundary (CLI offline prepare accepts existing GGUF).
+Status: **v1 offline CLI implemented**: D0–D3 core packages, `cmd/drydock resolve/fetch/prepare/verify/bundle`, spec emission, deterministic bundles, and standalone private-HF auth (`env:`/`file:` credential refs, streaming/resumable cache downloads, fetched-cache prepare) are implemented; conversion execution remains a pinned-toolchain boundary (CLI offline prepare accepts existing GGUF).
+
+## Standalone private registry / real-fetch flow
+
+```bash
+# Public or private HF-compatible registry (endpoint + explicit credential ref)
+drydock fetch hf://org/model@<pinned-revision> \
+  --endpoint https://hub.internal \
+  --credential-ref env:HF_TOKEN \
+  --cache /var/lib/drydock/cache
+
+# Prepare from the fetched cache entry (existing GGUF artifact in v1 CLI)
+drydock prepare hf://org/model@<pinned-revision> \
+  --endpoint https://hub.internal --credential-ref env:HF_TOKEN \
+  --cache /var/lib/drydock/cache --out /var/lib/drydock/artifacts/scout \
+  --format gguf --quantization q4_k_m --model-id scout-model --version 1.0.0
+
+# Verify offline/spec or bundle, then hand spec/artifact to Convoy validate/run
+drydock verify /var/lib/drydock/artifacts/scout/spec.json
+```
+
+Credential refs: `env:NAME` (environment lookup) and `file:PATH` (regular file with no group/other permission bits) are wired now; OS keyring (`keyring:`), secret managers, and arbitrary shell helpers are future D4 adapters. Tokens are never written to specs, cache entries, or bundles and are never echoed in errors. `fetch` streams large LFS objects through resumable `.partial` cache files at offset; `prepare --cache` consumes the fetched entry (metadata inspection uses cached files, so no extra download). Offline edge nodes only need `drydock verify` + Convoy.
 
 ## Planned commands
 

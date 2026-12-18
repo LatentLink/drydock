@@ -7,4 +7,4 @@
 
 ## Queue
 
-No active tasks — D0–D3 core packages, CLI, bundles, and cross-repo fixture evidence are complete. Add D4 hardening/standalone-credential tasks here when that phase starts.
+No active tasks — D0–D3 plus D4 standalone credentials/private HF fetch task are complete. Remaining D4 hardening (signatures, optional generic URL adapter/proprietary adapter packaging, Keel/Mandate hooks, stress/VLM research) to be defined when prioritized.

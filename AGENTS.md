@@ -6,7 +6,7 @@ Drydock is the vendor-neutral model artifact registry and source on-ramp for Lat
 
 ## Boundaries
 
-- Go module `github.com/LatentLink/drydock`; D0–D3 core packages, emission, deterministic bundles, offline CLI, and Convoy emitted-spec validation evidence implemented/validated; D4 hardening and standalone credential wiring pending.
+- Go module `github.com/LatentLink/drydock`; D0–D3 core/CLI/bundles/Convoy validation plus standalone private-HF credentials/fetch implemented/validated; remaining D4 hardening pending.
 - Do not implement inference/runtime/engine descriptors, policy/ROE, trust/revocation, coordination/control, simulation/evaluation, transport, or telemetry sinks.
 - Do not emit `engine.ModelDescriptor` directly; Quay descriptors remain adapter-derived and validated by Convoy through the engine adapter.
 - Never import Quay runtime internals, Linkport internals, or vendor transports in core. Optional integration adapters use public contracts only.

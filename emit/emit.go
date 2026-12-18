@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -30,6 +31,7 @@ type Request struct {
 	Quantization string
 	ArtifactPath string
 	MetadataDir  string
+	MetadataFS   fs.FS
 	Platform     string
 	Provenance   *model_spec.Provenance
 }
@@ -87,8 +89,14 @@ func Emit(req Request) (model_spec.Spec, error) {
 		Provenance:    model_spec.Provenance{Source: req.Source},
 		Artifacts:     []model_spec.Artifact{artifact},
 	}
-	if strings.TrimSpace(req.MetadataDir) != "" {
-		meta, inspectErr := inspect.LoadDir(req.MetadataDir)
+	if req.MetadataFS != nil || strings.TrimSpace(req.MetadataDir) != "" {
+		var meta inspect.Metadata
+		var inspectErr error
+		if req.MetadataFS != nil {
+			meta, inspectErr = inspect.Inspect(req.MetadataFS)
+		} else {
+			meta, inspectErr = inspect.LoadDir(req.MetadataDir)
+		}
 		if inspectErr != nil {
 			return model_spec.Spec{}, fmt.Errorf("emit: inspect metadata: %w", inspectErr)
 		}

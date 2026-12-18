@@ -11,7 +11,7 @@
 - **D1 complete:** `registry/` source port + explicit router + typed errors/secret resolver; `adapters/source/hf/` and `adapters/source/local/`; `cache/` content-addressed layout/quota/resume; `verify/` index/shard/content verification + metadata extraction. `task check`/`task cover` passed (coverage 84.0%).
 - **D2 complete:** `inspect/` extracts text-model/tokenizer/chat-template/license/provenance metadata with text-only guard; `convert/` deterministic variant selection + pinned-toolchain GGUF mockable boundary; `task check`/`task cover` passed (coverage 85.0%).
 - **D3 complete:** `emit/`, deterministic `bundle/` + retention/rollback safety, `cmd/drydock` offline CLI, and offline Drydock-emitted spec -> Convoy `validate` cross-repo evidence; `task check`/`task cover` passed (coverage ~81%).
-- **Active next:** D4 hardening and standalone private-source credential enhancements (task blocks to define).
+- **D4 in progress:** standalone `--credential-ref` (`env:`/permission-checked `file:`) HF-compatible private registry fetch/prepare with streaming/resumable cache downloads implemented; remaining D4 hardening (signatures, optional URL/proprietary adapter packaging, Keel/Mandate hooks, stress/VLM research) to define.
 
 ## Phases
 

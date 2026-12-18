@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	iofs "io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,8 +56,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 }
 
-func defaultRouter(endpoint string) (*registry.Router, error) {
-	hfSource, err := hf.New(hf.Config{Endpoint: endpoint})
+func defaultRouter(endpoint, credentialRef string) (*registry.Router, error) {
+	cfg := hf.Config{Endpoint: endpoint}
+	if strings.TrimSpace(credentialRef) != "" {
+		cfg.TokenRef = credentialRef
+		cfg.Secrets = cliSecretResolver{}
+	}
+	hfSource, err := hf.New(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -67,6 +73,7 @@ func runResolve(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("resolve", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	endpoint := fs.String("endpoint", "", "HF-compatible hub endpoint")
+	credentialRef := fs.String("credential-ref", "", "credential ref: env:NAME or file:PATH")
 	positionals, err := parseCommandFlags(fs, args)
 	if err != nil {
 		return flagCode(err)
@@ -75,7 +82,7 @@ func runResolve(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage: drydock resolve <locator> [--endpoint url]")
 		return 2
 	}
-	router, err := defaultRouter(*endpoint)
+	router, err := defaultRouter(*endpoint, *credentialRef)
 	if err != nil {
 		fmt.Fprintf(stderr, "drydock resolve: %v\n", err)
 		return 1
@@ -92,6 +99,7 @@ func runFetch(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("fetch", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	endpoint := fs.String("endpoint", "", "HF-compatible hub endpoint")
+	credentialRef := fs.String("credential-ref", "", "credential ref: env:NAME or file:PATH")
 	cacheDir := fs.String("cache", "", "cache root directory")
 	positionals, err := parseCommandFlags(fs, args)
 	if err != nil {
@@ -101,7 +109,7 @@ func runFetch(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage: drydock fetch <locator> --cache <dir> [--endpoint url]")
 		return 2
 	}
-	router, err := defaultRouter(*endpoint)
+	router, err := defaultRouter(*endpoint, *credentialRef)
 	if err != nil {
 		fmt.Fprintf(stderr, "drydock fetch: %v\n", err)
 		return 1
@@ -118,27 +126,44 @@ func runFetch(args []string, stdout, stderr io.Writer) int {
 	}
 	files := make([]registry.File, 0, len(resolved.Files))
 	for _, file := range resolved.Files {
-		reader, err := source.Open(context.Background(), resolved, file, registry.OpenOptions{})
-		if err != nil {
-			fmt.Fprintf(stderr, "drydock fetch: %v\n", err)
-			return 1
-		}
-		data, readErr := io.ReadAll(reader)
-		_ = reader.Close()
-		if readErr != nil {
-			fmt.Fprintf(stderr, "drydock fetch: read %q failed\n", file.Path)
-			return 1
-		}
 		digest := file.Digest
 		if digest == "" {
+			reader, openErr := source.Open(context.Background(), resolved, file, registry.OpenOptions{})
+			if openErr != nil {
+				fmt.Fprintf(stderr, "drydock fetch: %v\n", openErr)
+				return 1
+			}
+			data, readErr := io.ReadAll(reader)
+			_ = reader.Close()
+			if readErr != nil {
+				fmt.Fprintf(stderr, "drydock fetch: read %q failed\n", file.Path)
+				return 1
+			}
 			digest = digestOf(data)
+			if err := store.PutObject(digest, data); err != nil {
+				fmt.Fprintf(stderr, "drydock fetch: %v\n", err)
+				return 1
+			}
+		} else {
+			expectedSize := file.Size
+			if expectedSize == 0 {
+				expectedSize = -1
+			}
+			err := store.DownloadObject(context.Background(), digest, expectedSize, func(offset int64) (io.ReadCloser, error) {
+				return source.Open(context.Background(), resolved, file, registry.OpenOptions{Offset: offset})
+			})
+			if err != nil {
+				fmt.Fprintf(stderr, "drydock fetch: %v\n", err)
+				return 1
+			}
 		}
-		if err := store.PutObject(digest, data); err != nil {
-			fmt.Fprintf(stderr, "drydock fetch: %v\n", err)
+		actualSize, sizeErr := store.ObjectSize(digest)
+		if sizeErr != nil {
+			fmt.Fprintf(stderr, "drydock fetch: %v\n", sizeErr)
 			return 1
 		}
 		file.Digest = digest
-		file.Size = int64(len(data))
+		file.Size = actualSize
 		files = append(files, file)
 	}
 	entry := cache.Entry{SchemaVersion: cache.SchemaVersion, Locator: resolved.Locator, ImmutableID: resolved.ImmutableID, Files: files}
@@ -154,6 +179,8 @@ func runPrepare(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("prepare", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	endpoint := fs.String("endpoint", "", "HF-compatible hub endpoint")
+	credentialRef := fs.String("credential-ref", "", "credential ref: env:NAME or file:PATH")
+	cacheDir := fs.String("cache", "", "cache root directory (required for fetched HF sources)")
 	outDir := fs.String("out", "", "output artifact/spec directory")
 	format := fs.String("format", "gguf", "prepared format (v1 offline: gguf)")
 	quant := fs.String("quantization", "", "quantization label")
@@ -172,7 +199,7 @@ func runPrepare(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "drydock prepare: offline v1 prepare supports existing GGUF artifacts only")
 		return 1
 	}
-	router, err := defaultRouter(*endpoint)
+	router, err := defaultRouter(*endpoint, *credentialRef)
 	if err != nil {
 		fmt.Fprintf(stderr, "drydock prepare: %v\n", err)
 		return 1
@@ -182,31 +209,67 @@ func runPrepare(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "drydock prepare: %v\n", err)
 		return 1
 	}
-	if locator.Scheme != "local" {
-		fmt.Fprintln(stderr, "drydock prepare: offline prepare requires a local:// mirror source")
-		return 1
-	}
 	resolved, err := source.Resolve(context.Background(), locator)
 	if err != nil {
 		fmt.Fprintf(stderr, "drydock prepare: %v\n", err)
 		return 1
 	}
 	var selected *registry.File
-	for i := range resolved.Files {
-		if strings.HasSuffix(strings.ToLower(resolved.Files[i].Path), ".gguf") {
-			selected = &resolved.Files[i]
-			break
+	var metadataDir string
+	var metadataFS iofs.FS
+	var openSelected func() (io.ReadCloser, error)
+	if locator.Scheme == "local" {
+		for i := range resolved.Files {
+			if strings.HasSuffix(strings.ToLower(resolved.Files[i].Path), ".gguf") {
+				selected = &resolved.Files[i]
+				break
+			}
 		}
-	}
-	if selected == nil {
-		fmt.Fprintln(stderr, "drydock prepare: no existing GGUF artifact found; conversion toolchain is not configured in this CLI")
-		return 1
+		if selected == nil {
+			fmt.Fprintln(stderr, "drydock prepare: no existing GGUF artifact found; conversion toolchain is not configured in this CLI")
+			return 1
+		}
+		metadataDir = filepath.FromSlash(locator.Reference)
+		fileCopy := *selected
+		openSelected = func() (io.ReadCloser, error) {
+			return source.Open(context.Background(), resolved, fileCopy, registry.OpenOptions{})
+		}
+	} else {
+		if strings.TrimSpace(*cacheDir) == "" {
+			fmt.Fprintln(stderr, "drydock prepare: --cache is required for fetched sources; run drydock fetch first")
+			return 2
+		}
+		store, err := cache.New(*cacheDir, 0)
+		if err != nil {
+			fmt.Fprintf(stderr, "drydock prepare: %v\n", err)
+			return 1
+		}
+		entry, err := store.ReadEntry(store.Key(resolved.Locator, resolved.ImmutableID))
+		if err != nil {
+			fmt.Fprintf(stderr, "drydock prepare: source is not in cache; run drydock fetch first: %v\n", err)
+			return 1
+		}
+		for i := range entry.Files {
+			if strings.HasSuffix(strings.ToLower(entry.Files[i].Path), ".gguf") {
+				selected = &entry.Files[i]
+				break
+			}
+		}
+		if selected == nil {
+			fmt.Fprintln(stderr, "drydock prepare: no existing GGUF artifact found; conversion toolchain is not configured in this CLI")
+			return 1
+		}
+		metadataFS = store.EntryFS(entry)
+		fileCopy := *selected
+		openSelected = func() (io.ReadCloser, error) {
+			return store.ReadObject(fileCopy.Digest)
+		}
 	}
 	if err := os.MkdirAll(*outDir, 0o700); err != nil {
 		fmt.Fprintf(stderr, "drydock prepare: %v\n", err)
 		return 1
 	}
-	reader, err := source.Open(context.Background(), resolved, *selected, registry.OpenOptions{})
+	reader, err := openSelected()
 	if err != nil {
 		fmt.Fprintf(stderr, "drydock prepare: %v\n", err)
 		return 1
@@ -234,8 +297,8 @@ func runPrepare(args []string, stdout, stderr io.Writer) int {
 	spec, err := emit.Emit(emit.Request{
 		Source: locator.String(), ModelID: *modelID, Version: *version, Variant: *variant,
 		Format: *format, Quantization: *quant, ArtifactPath: outputPath,
-		MetadataDir: filepath.FromSlash(locator.Reference),
-		Provenance:  &model_spec.Provenance{Source: resolved.Locator.String(), Version: resolved.ImmutableID},
+		MetadataDir: metadataDir, MetadataFS: metadataFS,
+		Provenance: &model_spec.Provenance{Source: resolved.Locator.String(), Version: resolved.ImmutableID},
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "drydock prepare: %v\n", err)

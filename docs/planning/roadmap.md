@@ -8,7 +8,7 @@ tags: [drydock, roadmap, planning]
 
 Canonical sequence/status/exit gates live in [ROADMAP.md](../../ROADMAP.md); active task queue is [TASKS.md](../../TASKS.md). This document remains the detailed phase narrative.
 
-Status: D0–D3 implemented and verified, including cross-repo emitted-spec validation and bundle retention/rollback; D4 hardening and standalone private-source credentials next. Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning). Source port/adapters decided in [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
+Status: D0–D4 (standalone credentials/private HF fetch) implemented and verified; remaining D4 hardening items are queued for prioritization. Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning). Source port/adapters decided in [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
 
 ## Phase 0 — Contracts and scope lock (D0)
 
