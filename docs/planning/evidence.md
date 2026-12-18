@@ -91,3 +91,9 @@ Do not claim commands/tests pass until run and recorded.
 - CLI fetch streams LFS digests with resume; CLI prepare supports fetched HF/private HF-compatible cache entries (select existing GGUF, stream object to output, inspect metadata via `EntryFS`, emit spec with cache-derived metadata).
 - Tests: cache download resume/error/EntryFS; private HF-compatible httptest auth fetch→prepare→verify workflow with token redaction; credential resolver env/file/permission tests; quickstart docs standalone private registry flow.
 - Verification: `task check` passed (14 smoke cases, archtest, race tests, build, workflows, docs links 21 files + 7 tests); `task cover` 81.4% (threshold 75.0%).
+
+## 2026-12-18 — D4 `dd-http-static-source-adapter` implementation
+
+- Added `adapters/source/http`: static `https://host/path#sha256=<64-hex>&size=<bytes>` source adapter; requires explicit lowercase digest and non-negative size, rejects http/userinfo/query/extra fragment keys; no network Resolve manifest; ranged Open with status mapping; stdlib + registry only.
+- Wired adapter into default CLI router; TLS httptest tests cover parse/floating/missing digest/offset/status errors; `task check` and docs links pass; coverage 81.6%.
+- Documented deferred D4 items requested: installable binary/user-PATH distribution and SSH-key/SSH-agent private-platform auth (ROADMAP D4, DD-REQ-014/015, architecture/open-questions/quickstart); not implemented yet.

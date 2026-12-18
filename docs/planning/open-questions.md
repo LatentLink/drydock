@@ -17,3 +17,5 @@ tags: [drydock, planning, open-questions]
 9. **Supply chain:** signatures, SBOM/provenance attestations, trust roots, offline verification; not a DICE base requirement but deployment hardening.
 10. **Multimodal future:** VLM/VLA projector/media/tokenizer handling beyond v1 text-only; architecture coverage.
 11. **Storage/encryption:** interface with Keel/deployment for encrypted cache/bundles; avoid inheriting Quay KV layout assumptions.
+12. **Installation/distribution (deferred):** package Drydock as installable release binaries/checksums or an install script/package manager so `drydock` can be placed on a user PATH; preserve offline/credential-safety guarantees and no runtime downloads.
+13. **SSH-key private model platforms (deferred):** define an SSH-key/SSH-agent-authenticated source adapter (for example git/SSH artifact endpoints) with host-key/known_hosts verification, injected key refs, no key/token logging, and offline bundle verification; not active in D4 yet.

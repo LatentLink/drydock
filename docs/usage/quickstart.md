@@ -29,6 +29,11 @@ drydock verify /var/lib/drydock/artifacts/scout/spec.json
 
 Credential refs: `env:NAME` (environment lookup) and `file:PATH` (regular file with no group/other permission bits) are wired now; OS keyring (`keyring:`), secret managers, and arbitrary shell helpers are future D4 adapters. Tokens are never written to specs, cache entries, or bundles and are never echoed in errors. `fetch` streams large LFS objects through resumable `.partial` cache files at offset; `prepare --cache` consumes the fetched entry (metadata inspection uses cached files, so no extra download). Offline edge nodes only need `drydock verify` + Convoy.
 
+## Deferred installation and SSH-key source plans
+
+- **Installable program/PATH (deferred):** release binaries with checksums plus an install script/package-manager path so users can put `drydock` on PATH; installation itself remains offline/credential-safe.
+- **SSH-key private platforms (deferred):** a future source adapter can download proprietary models from SSH-key/SSH-agent-authenticated endpoints (for example git/SSH registries), using injected credential/key refs, host-key verification, and redacted errors; keys never enter specs/cache/bundles or runtime execution. This is planned, not implemented in D4.
+
 ## Planned commands
 
 ```bash

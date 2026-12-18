@@ -7,4 +7,4 @@
 
 ## Queue
 
-No active tasks — D0–D3 plus D4 standalone credentials/private HF fetch task are complete. Remaining D4 hardening (signatures, optional generic URL adapter/proprietary adapter packaging, Keel/Mandate hooks, stress/VLM research) to be defined when prioritized.
+No active tasks — D0–D3 and D4 standalone credentials/private-source fetch + static HTTPS URL adapter tasks are complete. Deferred D4 items remain: release-binary install/user PATH, SSH-key/SSH-agent private-platform auth, signatures/gated mirrors/DTN, proprietary adapter packaging, Keel/Mandate hooks, direct-safetensors/VLM research, scale/disk stress.

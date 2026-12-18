@@ -19,6 +19,7 @@ import (
 	json "encoding/json/v2"
 
 	"github.com/LatentLink/drydock/adapters/source/hf"
+	httpsource "github.com/LatentLink/drydock/adapters/source/http"
 	"github.com/LatentLink/drydock/adapters/source/local"
 	"github.com/LatentLink/drydock/bundle"
 	"github.com/LatentLink/drydock/cache"
@@ -66,7 +67,7 @@ func defaultRouter(endpoint, credentialRef string) (*registry.Router, error) {
 	if err != nil {
 		return nil, err
 	}
-	return registry.NewRouter(hfSource, local.New())
+	return registry.NewRouter(hfSource, local.New(), httpsource.New(httpsource.Config{}))
 }
 
 func runResolve(args []string, stdout, stderr io.Writer) int {
