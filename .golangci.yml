@@ -1,0 +1,178 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+  modules-download-mode: readonly
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - depguard
+    - errorlint
+    - gocritic
+    - gosec
+    - misspell
+    - nilerr
+    - nilnil
+    - noctx
+    - nolintlint
+    - revive
+    - unconvert
+  settings:
+    depguard:
+      rules:
+        core:
+          list-mode: strict
+          files:
+            - "**/*.go"
+            - "!**/adapters/{**/,}*.go"
+            - "!**/cmd/{**/,}*.go"
+            - "!**/tools/{**/,}*.go"
+            - "!**/*_test.go"
+          allow:
+            - $gostd
+            - github.com/LatentLink/drydock
+          deny:
+            - pkg: github.com/LatentLink/drydock/adapters
+              desc: core packages must not import adapters
+            - pkg: github.com/LatentLink/drydock/cmd
+              desc: core packages must not import cmd
+            - pkg: github.com/LatentLink/drydock/tools
+              desc: core packages must not import tools
+            - pkg: github.com/LatentLink/drydock$
+              desc: core packages must not import the module root package
+        core-tests:
+          list-mode: strict
+          files:
+            - "**/*_test.go"
+            - "!**/adapters/{**/,}*_test.go"
+            - "!**/cmd/{**/,}*_test.go"
+            - "!**/tools/{**/,}*_test.go"
+          allow:
+            - $gostd
+            - github.com/LatentLink/drydock
+          deny:
+            - pkg: github.com/LatentLink/drydock/adapters
+              desc: core packages must not import adapters
+            - pkg: github.com/LatentLink/drydock/cmd
+              desc: core packages must not import cmd
+            - pkg: github.com/LatentLink/drydock/tools
+              desc: core packages must not import tools
+            - pkg: github.com/LatentLink/drydock$
+              desc: core packages must not import the module root package
+        adapters:
+          list-mode: strict
+          files:
+            - "**/adapters/{**/,}*.go"
+            - "!**/adapters/{**/,}*_test.go"
+          allow:
+            - $gostd
+            - github.com/LatentLink/drydock
+            - github.com/LatentLink/linkport/contract
+            - github.com/LatentLink/linkport/ports
+            - github.com/LatentLink/quay/runtime$
+          deny:
+            - pkg: github.com/LatentLink/drydock/cmd
+              desc: adapters must not import cmd
+            - pkg: github.com/LatentLink/drydock/tools
+              desc: adapters must not import tools
+            - pkg: github.com/LatentLink/drydock$
+              desc: adapters must not import the module root package
+            - pkg: github.com/LatentLink/linkport/endpoint
+              desc: adapters must not import Linkport endpoint internals
+        adapters-tests:
+          list-mode: strict
+          files:
+            - "**/adapters/{**/,}*_test.go"
+          allow:
+            - $gostd
+            - github.com/LatentLink/drydock
+            - github.com/LatentLink/linkport/contract
+            - github.com/LatentLink/linkport/ports
+            - github.com/LatentLink/quay/runtime$
+          deny:
+            - pkg: github.com/LatentLink/drydock/cmd
+              desc: adapters must not import cmd
+            - pkg: github.com/LatentLink/drydock/tools
+              desc: adapters must not import tools
+            - pkg: github.com/LatentLink/drydock$
+              desc: adapters must not import the module root package
+            - pkg: github.com/LatentLink/linkport/endpoint
+              desc: adapters must not import Linkport endpoint internals
+        cmd:
+          list-mode: strict
+          files:
+            - "**/cmd/{**/,}*.go"
+            - "!**/cmd/{**/,}*_test.go"
+          allow:
+            - $gostd
+            - github.com/LatentLink/drydock
+            - github.com/LatentLink/linkport/contract
+            - github.com/LatentLink/linkport/ports
+            - github.com/LatentLink/linkport/endpoint
+            - github.com/LatentLink/quay/runtime$
+            - github.com/LatentLink/quay/engine
+          deny:
+            - pkg: github.com/LatentLink/drydock/tools
+              desc: cmd must not import tools
+            - pkg: github.com/LatentLink/drydock$
+              desc: cmd must not import the module root package
+        cmd-tests:
+          list-mode: strict
+          files:
+            - "**/cmd/{**/,}*_test.go"
+          allow:
+            - $gostd
+            - github.com/LatentLink/drydock
+            - github.com/LatentLink/linkport/contract
+            - github.com/LatentLink/linkport/ports
+            - github.com/LatentLink/linkport/endpoint
+            - github.com/LatentLink/quay/runtime$
+            - github.com/LatentLink/quay/engine
+          deny:
+            - pkg: github.com/LatentLink/drydock/tools
+              desc: cmd must not import tools
+            - pkg: github.com/LatentLink/drydock$
+              desc: cmd must not import the module root package
+        tools:
+          list-mode: strict
+          files:
+            - "**/tools/{**/,}*.go"
+            - "!**/tools/{**/,}*_test.go"
+          allow:
+            - $gostd
+            - github.com/LatentLink/drydock/tools
+        tools-tests:
+          list-mode: strict
+          files:
+            - "**/tools/{**/,}*_test.go"
+          allow:
+            - $gostd
+            - github.com/LatentLink/drydock/tools
+  exclusions:
+    generated: strict
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters:
+          - gosec
+          - errcheck
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/LatentLink/drydock
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

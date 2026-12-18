@@ -1,0 +1,159 @@
+version: '3'
+
+vars:
+  GOLANGCI_LINT_VERSION: v2.16.0
+  GOVULNCHECK_VERSION: v1.11.0
+  GOIMPORTS_VERSION: v0.54.0
+  ACTIONLINT_VERSION: v1.7.12
+  COVERAGE_THRESHOLD: '75.0'
+  TOOLS_BIN: '{{.ROOT_DIR}}/.bin'
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list
+
+  tools:
+    desc: Install pinned Go tools into .bin
+    cmds:
+      - mkdir -p "{{.TOOLS_BIN}}"
+      - |
+        set -eu
+        if [ ! -x "{{.TOOLS_BIN}}/golangci-lint" ] || [ "$(cat "{{.TOOLS_BIN}}/.golangci-lint.version" 2>/dev/null)" != "{{.GOLANGCI_LINT_VERSION}}" ]; then
+          GOTOOLCHAIN=local GOBIN="{{.TOOLS_BIN}}" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}
+          echo "{{.GOLANGCI_LINT_VERSION}}" > "{{.TOOLS_BIN}}/.golangci-lint.version"
+        fi
+      - |
+        set -eu
+        if [ ! -x "{{.TOOLS_BIN}}/govulncheck" ] || [ "$(cat "{{.TOOLS_BIN}}/.govulncheck.version" 2>/dev/null)" != "{{.GOVULNCHECK_VERSION}}" ]; then
+          GOTOOLCHAIN=local GOBIN="{{.TOOLS_BIN}}" go install golang.org/x/vuln/cmd/govulncheck@{{.GOVULNCHECK_VERSION}}
+          echo "{{.GOVULNCHECK_VERSION}}" > "{{.TOOLS_BIN}}/.govulncheck.version"
+        fi
+      - |
+        set -eu
+        if [ ! -x "{{.TOOLS_BIN}}/goimports" ] || [ "$(cat "{{.TOOLS_BIN}}/.goimports.version" 2>/dev/null)" != "{{.GOIMPORTS_VERSION}}" ]; then
+          GOTOOLCHAIN=local GOBIN="{{.TOOLS_BIN}}" go install golang.org/x/tools/cmd/goimports@{{.GOIMPORTS_VERSION}}
+          echo "{{.GOIMPORTS_VERSION}}" > "{{.TOOLS_BIN}}/.goimports.version"
+        fi
+      - |
+        set -eu
+        if [ ! -x "{{.TOOLS_BIN}}/actionlint" ] || [ "$(cat "{{.TOOLS_BIN}}/.actionlint.version" 2>/dev/null)" != "{{.ACTIONLINT_VERSION}}" ]; then
+          GOTOOLCHAIN=local GOBIN="{{.TOOLS_BIN}}" go install github.com/rhysd/actionlint/cmd/actionlint@{{.ACTIONLINT_VERSION}}
+          echo "{{.ACTIONLINT_VERSION}}" > "{{.TOOLS_BIN}}/.actionlint.version"
+        fi
+
+  versions:
+    desc: Print Go, Task, and pinned tool versions
+    cmds:
+      - 'echo "go: $(go version)"'
+      - 'echo "task: $(task --version)"'
+      - 'echo "golangci-lint (pinned): {{.GOLANGCI_LINT_VERSION}}"'
+      - 'echo "govulncheck (pinned): {{.GOVULNCHECK_VERSION}}"'
+      - 'echo "goimports (pinned): {{.GOIMPORTS_VERSION}}"'
+      - 'echo "actionlint (pinned): {{.ACTIONLINT_VERSION}}"'
+
+  archtest:
+    desc: Run architecture dependency tests
+    cmds:
+      - go test ./tools/...
+
+  fmt:
+    desc: Format Go code (gofmt + goimports)
+    deps: [tools]
+    cmds:
+      - gofmt -w .
+      - "\"{{.TOOLS_BIN}}/goimports\" -local github.com/LatentLink/drydock -w ."
+
+  fmt:check:
+    desc: Verify Go formatting
+    deps: [tools]
+    cmds:
+      - "test -z \"$(gofmt -l .)\""
+      - "test -z \"$(\"{{.TOOLS_BIN}}/goimports\" -local github.com/LatentLink/drydock -l .)\""
+
+  tidy:
+    desc: Tidy go.mod and go.sum
+    cmds:
+      - go mod tidy
+
+  tidy:check:
+    desc: Verify go.mod/go.sum are tidy
+    cmds:
+      - go mod tidy -diff
+
+  vet:
+    desc: Run go vet
+    cmds:
+      - go vet ./...
+
+  lint:
+    desc: Run golangci-lint
+    deps: [tools]
+    cmds:
+      - "\"{{.TOOLS_BIN}}/golangci-lint\" run ./..."
+
+  lint:smoke:
+    desc: Verify depguard rules reject forbidden imports and allow sanctioned imports
+    deps: [tools]
+    cmds:
+      - python3 tools/check_depguard.py
+
+  test:
+    desc: Run unit tests
+    cmds:
+      - go test ./...
+
+  test:race:
+    desc: Run tests with race detector, shuffle, no cache
+    cmds:
+      - go test -race -shuffle=on -count=1 -timeout=5m ./...
+
+  cover:
+    desc: Run tests with coverage profile and threshold check
+    cmds:
+      - go test -shuffle=on -count=1 -timeout=5m -covermode=atomic -coverpkg=./... -coverprofile=coverage.out ./...
+      - go tool cover -func=coverage.out
+      - python3 tools/check_coverage.py coverage.out {{.COVERAGE_THRESHOLD}}
+
+  build:
+    desc: Build all packages
+    cmds:
+      - go build ./...
+
+  vuln:
+    desc: Run govulncheck including test packages
+    deps: [tools]
+    cmds:
+      - "\"{{.TOOLS_BIN}}/govulncheck\" -test ./..."
+
+  workflows:
+    desc: Lint GitHub Actions workflows with actionlint
+    deps: [tools]
+    cmds:
+      - "\"{{.TOOLS_BIN}}/actionlint\""
+
+  docs:links:
+    desc: Check Markdown relative links/path leaks and link-checker tests
+    cmds:
+      - python3 tools/check_links.py
+      - python3 -m unittest discover -s tools -p 'test_check_links.py'
+
+  clean:
+    desc: Remove local tools and coverage artifacts
+    cmds:
+      - rm -rf .bin coverage.out coverage.html zz_depguard_*
+
+  check:
+    desc: Run the full local quality gate
+    cmds:
+      - task: fmt:check
+      - task: tidy:check
+      - task: vet
+      - task: lint
+      - task: lint:smoke
+      - task: archtest
+      - task: test:race
+      - task: build
+      - task: workflows
+      - task: docs:links

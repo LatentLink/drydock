@@ -1,1 +1,13 @@
-# drydock
+# Drydock
+
+Model artifact registry and Hugging Face on-ramp for the LatentLink stack: pin, fetch, verify, inspect, convert, cache, and package models for Convoy and Quay.
+
+Drydock is a deployment/productization component, not an inference runtime and not a DICE core requirement. It prepares model-artifact specs and resolved local artifacts; engine adapters (for example Quay's llama.cpp adapter) remain responsible for their own `engine.ModelDescriptor`.
+
+- Documentation: [`docs/Home.md`](docs/Home.md)
+- Requirements: [`docs/requirements/requirements.md`](docs/requirements/requirements.md)
+- Architecture: [`docs/architecture/overview.md`](docs/architecture/overview.md)
+- Roadmap: [`docs/planning/roadmap.md`](docs/planning/roadmap.md)
+- DICE relationship: [`docs/program/dice-alignment.md`](docs/program/dice-alignment.md)
+
+Status: docs-first scaffold; implementation has not started.

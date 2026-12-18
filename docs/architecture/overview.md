@@ -1,0 +1,93 @@
+---
+title: Drydock Architecture Overview
+status: active
+tags: [drydock, architecture, huggingface, safetensors, model-registry]
+---
+
+# Drydock Architecture Overview
+
+## Mission
+
+Drydock turns a Hugging Face model reference (or local mirror) into a verified, reproducible, runtime-ready artifact set for the LatentLink edge stack:
+
+- pin an HF repo/revision and verify index/shards/hashes/sizes
+- retrieve into a local cache/mirror with gated-repo token/LFS/Xet handling
+- extract architecture/config/tokenizer/chat-template/license/provenance
+- select an existing variant or convert/quantize (for example `.safetensors` → GGUF for llama.cpp)
+- emit a **Drydock model-artifact spec** + resolved local artifact path/variant
+- produce offline bundles for DTN/air-gapped edge deployment and verify before load
+
+## DICE relationship and scope
+
+Drydock is a **deployment/productization extra**, not a DICE stack mandate. DICE assigns agent/model provisioning to the TA3 performer (`Q79`) and assumes fixed underlying models (`Q95`); fine-tuning/adaptation questions `Q24`/`Q25` remain open. Drydock only makes heterogeneous open-weight model artifacts usable by open-weight inference adapters. DICE expects non-latest closed models and small efficient open-weight models (`Q42`/`Q56`/`Q89`/`Q96`/`Q106`); Drydock covers the open-weight artifact path, while closed-model version/purpose-rights policy belongs to Mandate/Chart/deployment policy.
+
+DICE is simulation-only and excludes physical platforms, real-world experiments, hardware, and GFE compute (`Q8`/`Q17`/`Q32`/`Q42`). Drydock's use for laptop/drone/submarine nodes is product/field scope, not a DICE program claim.
+
+## Boundaries and non-goals
+
+Drydock does **not**:
+
+- run inference or implement an engine runtime (Quay + engine adapters own that)
+- emit or own `engine.ModelDescriptor` directly — Quay descriptors remain adapter-derived; Convoy/engine adapter constructs and validates them
+- own policy/ROE/authority/leases (Mandate), trust/revocation (Vouch), monitoring (Lookout), coordination/control (Muster/Helm), simulation/evaluation (Sandtable), or telemetry/audit sink (Beacon)
+- fine-tune, train, or adapt weights (`Q24`/`Q25` open; `Q95` fixed models)
+- silently download/change models at runtime; network access belongs to explicit prepare/fetch steps
+- normalize/convert every export/runtime format; export-based runtimes (ONNX Runtime/TensorRT/OpenVINO) require their own conversion/export pipeline
+
+## Component flow
+
+```text
+Convoy node manifest / CLI
+        │  source: hf://org/model@<pinned-revision> | local mirror
+        ▼
+Drydock resolver ──► verifier ──► local cache/mirror ──► artifact inspector
+                                                         (config/tokenizer/template/license)
+                                                               │
+                                                               ▼
+                                      variant selector / converter (pinned toolchain)
+                                      existing GGUF preferred; safetensors→GGUF optional
+                                                               │
+                                                               ▼
+                                  Drydock model-artifact spec + resolved local artifact path
+                                                               │
+                         ┌─────────────────────────────────────┴───────────────────────────────┐
+                         ▼                                                     ▼
+             Convoy validate/run                                 engine adapters (Quay llama.cpp)
+             constructs adapter, validates adapter-owned descriptor   load resolved local artifact
+```
+
+## Integration points
+
+- **Convoy**: consumes Drydock artifact specs/resolved paths for node-manifest `models[]`; `convoy validate` constructs the selected engine adapter offline and validates the adapter-owned descriptor only (no probes/side effects); probe↔manifest agreement runs in `convoy run` after load/warm or explicit `convoy validate --probe`.
+- **Quay**: engine adapters load local artifacts; Quay does not import Drydock or fetch models at runtime.
+- **Keyring**: supplies HF/gated-repo tokens and credentials as secret references; tokens must not be logged or embedded in specs.
+- **Keel**: optional local storage encryption/retention for cache and bundles.
+- **Mandate**: license/purpose-rights policy enforcement; Drydock records license/provenance metadata.
+- **Beacon**: audit/provenance events for prepare/fetch/verify/convert actions.
+- **Chart**: only if a shared cross-product schema package is later needed; Drydock owns its artifact-spec model until then.
+- **Linkport/PASO**: no core dependency; deployment/transport not Drydock's concern.
+
+## Dependency direction
+
+Drydock is an independent Go module (`github.com/LatentLink/drydock`). It must not import Quay runtime internals, Linkport internals, or vendor transport stacks. It may depend on standard library/approved local tooling and expose pure Go types/packages; optional adapter packages may depend on public contracts if required, but core model-spec/cache/verify/convert logic stays independent.
+
+## V1 scope and constraints
+
+- **Text-only models in v1**; VLM/VLA multimodal projectors and media tokenization are future work.
+- `.safetensors` is weights only: config/architecture/tokenizer/chat template must be resolved separately; `TokenizerInfo`/`ChatTemplateInfo` must be derived from the produced artifact (HF template may be in `tokenizer_config.json` or `chat_template.jinja`).
+- For llama.cpp, conversion/quantization uses a pinned Python toolchain (`convert_hf_to_gguf.py` and dependencies) plus pinned `llama-quantize`; document supported architectures and air-gap/supply-chain limits. Prefer verified existing GGUF/quantized HF repos when available.
+- Native safetensors runtimes (for example MLX or a custom C++/Rust/Go binding) need their own runtime adapter; ONNX Runtime/TensorRT/OpenVINO require export/conversion.
+- Model-artifact descriptors remain adapter-derived; Drydock must not create a second source of truth for `engine.ModelDescriptor`.
+- Runtime operation is offline by default; no implicit network access or model downloads.
+
+## Security, cache, and offline behavior
+
+- Never log HF tokens, credentials, or private model content; use Keyring refs and redaction.
+- Verify pinned revision/index/shard hashes and sizes before emitting a spec; handle partial/corrupt caches fail-closed.
+- Cache keyed by repo+revision+file hashes; support disk quotas, resumable transfers, retention/rollback/cleanup.
+- Offline bundles include spec, resolved artifacts, license/provenance, checksums, and toolchain metadata needed for reproducible preparation; no runtime network dependency.
+- Drydock’s model cache is content-addressed and independently deletable; it must never write into Quay KV/checkpoint/session paths or clear Quay quarantine markers (those are Quay session-cache invariants, not Drydock’s model cache). Leave encryption-at-rest policy to Keel/deployment.
+
+## Standalone / prosumer reuse
+
+Drydock can be used without the full defense stack as a local Hugging Face/model manager: download/pin/verify/convert/quantize/cache, model cards/provenance, LAN model cache, and offline transfer bundles for personal local-LLM setups.

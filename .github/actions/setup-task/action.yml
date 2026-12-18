@@ -1,0 +1,10 @@
+name: Setup Task
+description: Install the pinned Task runner
+runs:
+  using: composite
+  steps:
+    - name: Install Task
+      shell: bash
+      run: |
+        GOBIN="${{ runner.temp }}/bin" go install github.com/go-task/task/v3/cmd/task@v3.55.0
+        echo "${{ runner.temp }}/bin" >> "$GITHUB_PATH"
