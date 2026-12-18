@@ -58,9 +58,10 @@ This is **not** a Quay `engine.ModelDescriptor`; Convoy/engine adapter construct
 | Drydock spec field | Convoy manifest field | Adapter descriptor field |
 |---|---|---|
 | `hash` (authoritative primary artifact digest) | `models[].hash` | `Hash` |
-| `artifacts[].digest` (primary == `hash`) | cross-artifact check | `Artifacts[].Digest` (validated against `Hash`) |
-| `artifact_path` | `models[].engine.model_path` | `Artifacts[].Location` |
-| `artifacts[].location` (primary == `artifact_path`) | cross-artifact path check | `Artifacts[].Location` |
+| primary `artifacts[].digest` (where `location == artifact_path`) | equals `hash`/`models[].hash` | `Hash` |
+| non-primary `artifacts[].digest` | must be non-empty; not compared to `models[].hash` | own artifact digest |
+| `artifact_path` / primary `artifacts[].location` | `models[].engine.model_path` | primary `Artifacts[].Location` |
+| every `artifacts[].location` | must be non-empty; primary matches model_path | own artifact location |
 | `format`/`quantization` | adapter config fields | descriptor quantization/format expectations |
 | tokenizer/chat_template | verified inputs | adapter `Config` inputs |
 

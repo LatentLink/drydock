@@ -32,3 +32,4 @@ Do not claim commands/tests pass until run and recorded.
 - Task/blocker hygiene: fixtures under `<pkg>/testdata/` or in-package `_test.go`; new package roots require coreRoots/depguard smoke updates; `dd-source-pin-parser` owns cache layout, `dd-verify-fixture-baseline` consumes it and is blocked by source parser + `dd-model-spec-schema`.
 - Updated examples/status: planned v1 wording, Drydock-owned artifact paths instead of Quay tree, drydock archtest comment fix, related repo/planned markers.
 - Verification: `task check` passed; `task cover` 89.5% (threshold 75.0%); `task vuln` clean; `task docs:links` passed (19 Markdown files + 7 checker tests).
+- Follow-up frontier verification (PASS): resolved remaining low nits (leftover cross-artifact path wording, drydock mapping table primary/non-primary digest semantics, open-question mapping scope). Re-ran `task check` and `task docs:links` (19 files + 7 tests) — passed.
