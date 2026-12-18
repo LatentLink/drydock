@@ -11,14 +11,15 @@ Status: **planned v1** (not implemented); code has not been implemented yet. Com
 ## Planned commands
 
 ```bash
-# Resolve/pin a Hugging Face source and inspect metadata without conversion
-drydock resolve hf://org/model@<revision>
+# Resolve/pin a source through a Drydock source adapter and inspect metadata without conversion
+# v1 first-party adapters: hf://<org>/<repo>@<pinned-revision> and local-mirror locators; custom registries use a configured source adapter
+drydock resolve hf://org/model@<pinned-revision>
 
 # Fetch/verify into local cache (network allowed in prepare phase only)
-drydock fetch hf://org/model@<revision> --cache /var/lib/drydock/cache
+drydock fetch hf://org/model@<pinned-revision> --cache /var/lib/drydock/cache
 
 # Prepare a runtime variant (e.g. GGUF for llama.cpp), pinned toolchain
-drydock prepare hf://org/model@<revision> --format gguf --quant q4_k_m   --cache /var/lib/drydock/cache --out /var/lib/drydock/artifacts/scout
+drydock prepare hf://org/model@<pinned-revision> --format gguf --quant q4_k_m   --cache /var/lib/drydock/cache --out /var/lib/drydock/artifacts/scout
 
 # Verify a local cache or bundle offline
 drydock verify /var/lib/drydock/artifacts/scout
@@ -53,10 +54,15 @@ drydock list --cache /var/lib/drydock/cache
 
 This is **not** a Quay `engine.ModelDescriptor`; Convoy/engine adapter constructs and validates that descriptor offline.
 
+### Source locators and proprietary registries
+
+`source` is a Drydock source locator, not a Convoy- or Quay-owned protocol. v1 ships a Hugging Face adapter (`hf://<org>/<repo>@<pinned-revision>`; configurable Hub-compatible endpoint for internal/mirror registries; reject floating/unversioned refs and resolve pinned refs to immutable commits; gated tokens via Keyring/secret refs only) and a local-mirror adapter. An internal object store, OCI registry, bespoke model API, or internal HF-compatible hub is supported by adding a source adapter under `adapters/source/*` behind the `registry/` port and wiring it in `drydock`; no core or `drydock-model/v1` change is needed. A raw static `https://` URL is not a trusted source by itself; an optional generic URL adapter requires explicit expected digest/size. Closed-model API-only endpoints are not Drydock artifacts (handled by Quay engine adapters and policy). See [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
+
 ### Spec ↔ Convoy manifest ↔ descriptor mapping (O0-02)
 
 | Drydock spec field | Convoy manifest field | Adapter descriptor field |
 |---|---|---|
+| `source` (canonical redacted source locator) | `models[].source` (exact canonical string match) | provenance/source identity |
 | `hash` (authoritative primary artifact digest) | `models[].hash` | `Hash` |
 | primary `artifacts[].digest` (where `location == artifact_path`) | equals `hash`/`models[].hash` | `Hash` |
 | non-primary `artifacts[].digest` | must be non-empty; not compared to `models[].hash` | own artifact digest |

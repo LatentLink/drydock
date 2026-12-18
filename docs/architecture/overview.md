@@ -1,14 +1,14 @@
 ---
 title: Drydock Architecture Overview
 status: active
-tags: [drydock, architecture, huggingface, safetensors, model-registry]
+tags: [drydock, architecture, huggingface, safetensors, model-registry, source-adapters]
 ---
 
 # Drydock Architecture Overview
 
 ## Mission
 
-Drydock turns a Hugging Face model reference (or local mirror) into a verified, reproducible, runtime-ready artifact set for the LatentLink edge stack:
+Drydock turns a model source locator (Hugging Face first, local mirror, or another adapter-backed source) into a verified, reproducible, runtime-ready artifact set for the LatentLink edge stack:
 
 - pin an HF repo/revision and verify index/shards/hashes/sizes
 - retrieve into a local cache/mirror with gated-repo token/LFS/Xet handling
@@ -19,7 +19,7 @@ Drydock turns a Hugging Face model reference (or local mirror) into a verified, 
 
 ## DICE relationship and scope
 
-Drydock is a **deployment/productization extra**, not a DICE stack mandate. DICE assigns agent/model provisioning to the TA3 performer (`Q79`) and assumes fixed underlying models (`Q95`); fine-tuning/adaptation questions `Q24`/`Q25` remain open. Drydock only makes heterogeneous open-weight model artifacts usable by open-weight inference adapters. DICE expects non-latest closed models and small efficient open-weight models (`Q42`/`Q56`/`Q89`/`Q96`/`Q106`); Drydock covers the open-weight artifact path, while closed-model version/purpose-rights policy belongs to Mandate/Chart/deployment policy.
+Drydock is a **deployment/productization extra**, not a DICE stack mandate. DICE assigns agent/model provisioning to the TA3 performer (`Q79`) and assumes fixed underlying models (`Q95`); fine-tuning/adaptation questions `Q24`/`Q25` remain open. DICE expects heterogeneous, vendor-agnostic, TA3-provided agents/models (`Q47`/`Q65`/`Q79`), heavy use of non-latest closed models, and small efficient open-weight models (`Q42`/`Q56`/`Q89`/`Q96`/`Q106`). Drydock therefore keeps its core source-agnostic and makes Hugging Face one adapter rather than a required backend; closed-model version/purpose-rights policy and API-only access remain external (Quay engine adapters, Keyring, Mandate/Chart/deployment policy).
 
 DICE is simulation-only and excludes physical platforms, real-world experiments, hardware, and GFE compute (`Q8`/`Q17`/`Q32`/`Q42`). Drydock's use for laptop/drone/submarine nodes is product/field scope, not a DICE program claim.
 
@@ -38,17 +38,20 @@ Drydock does **not**:
 
 ```text
 Convoy node manifest / CLI
-        │  source: hf://org/model@<pinned-revision> | local mirror
+        │  source locator: hf://org/model@<pinned-revision> | local mirror | future registry adapter
         ▼
-Drydock resolver ──► verifier ──► local cache/mirror ──► artifact inspector
-                                                         (config/tokenizer/template/license)
-                                                               │
-                                                               ▼
-                                      variant selector / converter (pinned toolchain)
-                                      existing GGUF preferred; safetensors→GGUF optional
-                                                               │
-                                                               ▼
-                                  Drydock model-artifact spec + resolved local artifact path
+Source port (registry/) ◄── adapters/source/hf, adapters/source/local, proprietary adapters
+        │  resolved immutable pin + file manifest (auth/protocol stays in adapter)
+        ▼
+Resolver/verifier ──► local cache/mirror ──► artifact inspector
+                                             (config/tokenizer/template/license)
+                                                   │
+                                                   ▼
+                          variant selector / converter (pinned toolchain)
+                          existing GGUF preferred; safetensors→GGUF optional
+                                                   │
+                                                   ▼
+                      Drydock model-artifact spec + resolved local artifact path
                                                                │
                          ┌─────────────────────────────────────┴───────────────────────────────┐
                          ▼                                                     ▼
@@ -58,7 +61,7 @@ Drydock resolver ──► verifier ──► local cache/mirror ──► artif
 
 ## Integration points
 
-- **Convoy**: consumes Drydock artifact specs/resolved paths for node-manifest `models[]`; `convoy validate` constructs the selected engine adapter offline and validates the adapter-owned descriptor only (no probes/side effects); probe↔manifest agreement runs in `convoy run` after load/warm or explicit `convoy validate --probe`.
+- **Convoy**: consumes Drydock artifact specs/resolved paths for node-manifest `models[]`; `models[].source` is a Drydock source locator prepared out-of-band through a Drydock source adapter (Hugging Face first, local mirrors, or a configured custom adapter), never a Convoy-owned protocol or runtime resolution. Convoy checks exact canonical `models[].source` == spec `source`; `convoy validate` constructs the selected engine adapter offline and validates the adapter-owned descriptor only (no probes/side effects); probe↔manifest agreement runs in `convoy run` after load/warm or explicit `convoy validate --probe`.
 - **Quay**: engine adapters load local artifacts; Quay does not import Drydock or fetch models at runtime.
 - **Keyring** (planned): supplies HF/gated-repo tokens and credentials as secret references; tokens must not be logged or embedded in specs.
 - **Keel** (planned): optional local storage encryption/retention for cache and bundles.
@@ -69,10 +72,11 @@ Drydock resolver ──► verifier ──► local cache/mirror ──► artif
 
 ## Dependency direction
 
-Drydock is an independent Go module (`github.com/LatentLink/drydock`). It must not import Quay runtime internals, Linkport internals, or vendor transport stacks. Core packages depend on the standard library only (`encoding/json` + `DisallowUnknownFields`, no third-party schema libraries); external conversion tooling is invoked as a pinned subprocess at prepare time, not imported as a Go dependency. Optional adapter packages may depend on public contracts if required, but core model-spec/cache/verify/convert logic stays independent.
+Drydock is an independent Go module (`github.com/LatentLink/drydock`). It must not import Quay runtime internals, Linkport internals, or vendor transport stacks. Core packages (`registry`, `cache`, `verify`, `convert`, `model_spec`, `bundle`) depend on the standard library and own core packages only (`encoding/json` + `DisallowUnknownFields`, no third-party schema libraries); core never imports `adapters/` or source/vendor SDKs. Source adapters live under `adapters/source/*`, implement the `registry` source port, and are wired explicitly by `cmd`/tests; they own source protocol/auth/listing/download translation, not cache/verification/spec semantics. External conversion tooling is invoked as a pinned subprocess at prepare time, not imported as a Go dependency. Optional integration adapters may depend on public contracts if required, but core model-spec/cache/verify/convert logic stays independent. See [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
 
 ## V1 scope and constraints
 
+- **Source adapters:** v1 ships Hugging Face (`hf://<org>/<repo>@<pinned-revision>`; configurable Hub-compatible endpoint for internal/mirror HF-compatible registries; reject floating/unversioned refs and resolve pinned tags/short SHAs to immutable commits; gated tokens via Keyring/secret refs only) and local-mirror adapters. Proprietary/custom registries integrate as adapters without core or `drydock-model/v1` changes; a raw static-`https://` adapter, if added, requires explicit expected digest/size and is not a trusted source model by itself. Closed-model API-only endpoints are out of scope. See [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
 - **Text-only models in v1**; VLM/VLA multimodal projectors and media tokenization are future work.
 - `.safetensors` is weights only: config/architecture/tokenizer/chat template must be resolved separately; `TokenizerInfo`/`ChatTemplateInfo` must be derived from the produced artifact (HF template may be in `tokenizer_config.json` or `chat_template.jinja`).
 - For llama.cpp, conversion/quantization uses a pinned Python toolchain (`convert_hf_to_gguf.py` and dependencies) plus pinned `llama-quantize`; document supported architectures and air-gap/supply-chain limits. Prefer verified existing GGUF/quantized HF repos when available.
@@ -90,4 +94,4 @@ Drydock is an independent Go module (`github.com/LatentLink/drydock`). It must n
 
 ## Standalone / prosumer reuse
 
-Drydock can be used without the full defense stack as a local Hugging Face/model manager: download/pin/verify/convert/quantize/cache, model cards/provenance, LAN model cache, and offline transfer bundles for personal local-LLM setups.
+Drydock can be used without the full defense stack as a local model manager/registry: resolve from Hugging Face or a compatible/custom source adapter, download/pin/verify/convert/quantize/cache, model cards/provenance, LAN model cache, and offline transfer bundles for personal local-LLM setups.

@@ -16,9 +16,12 @@ func TestCheckSyntheticRules(t *testing.T) {
 		{ImportPath: ModulePrefix + "/adapters/linkport", Imports: []string{"github.com/LatentLink/linkport/contract", "github.com/LatentLink/linkport/ports", "github.com/LatentLink/quay/runtime"}},
 		{ImportPath: ModulePrefix + "/adapters/quay", Imports: []string{"github.com/LatentLink/quay/runtime", ModulePrefix + "/cmd/drydock", "github.com/LatentLink/linkport/endpoint"}},
 		{ImportPath: ModulePrefix + "/adapters/linkport/sub", Imports: []string{"github.com/LatentLink/quay/runtime/session"}},
+		{ImportPath: ModulePrefix + "/adapters/source/hf", Imports: []string{ModulePrefix + "/registry"}},
+		{ImportPath: ModulePrefix + "/adapters/source/hf/bad", Imports: []string{ModulePrefix + "/cache"}},
 		{ImportPath: ModulePrefix + "/cmd/drydock", Imports: []string{"github.com/LatentLink/linkport/endpoint", "github.com/LatentLink/linkport/ports", "github.com/LatentLink/quay/runtime"}},
 		{ImportPath: ModulePrefix + "/tools", Imports: []string{"github.com/LatentLink/linkport/contract"}},
 		{ImportPath: ModulePrefix + "/unknownpkg", Imports: []string{"fmt"}},
+		{ImportPath: ModulePrefix + "/hf", Imports: []string{"fmt"}},
 		{ImportPath: "example.com/external/pkg", Imports: []string{"example.com/other"}},
 	}
 	violations := Check(packages)
@@ -30,8 +33,10 @@ func TestCheckSyntheticRules(t *testing.T) {
 		ModulePrefix + "/adapters/quay|imports|" + ModulePrefix + "/cmd/drydock":                   true,
 		ModulePrefix + "/adapters/quay|imports|github.com/LatentLink/linkport/endpoint":            true,
 		ModulePrefix + "/adapters/linkport/sub|imports|github.com/LatentLink/quay/runtime/session": true,
+		ModulePrefix + "/adapters/source/hf/bad|imports|" + ModulePrefix + "/cache":                true,
 		ModulePrefix + "/tools|imports|github.com/LatentLink/linkport/contract":                    true,
 		ModulePrefix + "/unknownpkg|package|" + ModulePrefix + "/unknownpkg":                       true,
+		ModulePrefix + "/hf|package|" + ModulePrefix + "/hf":                                       true,
 	}
 	if len(violations) != len(want) {
 		t.Fatalf("Check() violations = %+v, want %d", violations, len(want))

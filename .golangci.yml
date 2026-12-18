@@ -66,6 +66,7 @@ linters:
           list-mode: strict
           files:
             - "**/adapters/{**/,}*.go"
+            - "!**/adapters/source/{**/,}*.go"
             - "!**/adapters/{**/,}*_test.go"
           allow:
             - $gostd
@@ -86,6 +87,7 @@ linters:
           list-mode: strict
           files:
             - "**/adapters/{**/,}*_test.go"
+            - "!**/adapters/source/{**/,}*_test.go"
           allow:
             - $gostd
             - github.com/LatentLink/drydock
@@ -101,6 +103,38 @@ linters:
               desc: adapters must not import the module root package
             - pkg: github.com/LatentLink/linkport/endpoint
               desc: adapters must not import Linkport endpoint internals
+        source-adapters:
+          list-mode: strict
+          files:
+            - "**/adapters/source/{**/,}*.go"
+            - "!**/adapters/source/{**/,}*_test.go"
+          allow:
+            - $gostd
+            - github.com/LatentLink/drydock/registry
+          deny:
+            - pkg: github.com/LatentLink/drydock/cache
+              desc: source adapters must not import cache
+            - pkg: github.com/LatentLink/drydock/verify
+              desc: source adapters must not import verify
+            - pkg: github.com/LatentLink/drydock/model_spec
+              desc: source adapters must not import model_spec
+            - pkg: github.com/LatentLink/drydock/cmd
+              desc: source adapters must not import cmd
+            - pkg: github.com/LatentLink/drydock/tools
+              desc: source adapters must not import tools
+        source-adapters-tests:
+          list-mode: strict
+          files:
+            - "**/adapters/source/{**/,}*_test.go"
+          allow:
+            - $gostd
+            - github.com/LatentLink/drydock/registry
+            - github.com/LatentLink/drydock/adapters/source
+          deny:
+            - pkg: github.com/LatentLink/drydock/cmd
+              desc: source adapter tests must not import cmd
+            - pkg: github.com/LatentLink/drydock/tools
+              desc: source adapter tests must not import tools
         cmd:
           list-mode: strict
           files:

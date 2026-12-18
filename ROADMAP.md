@@ -5,6 +5,7 @@
 ## Current position
 
 - Docs vault and base repo setup complete; Order-0 O0-02 resolved: Drydock owns `drydock-model/v1`; Quay owns no registry/manifest schema in v1; engine descriptors stay adapter-derived; Convoy validates offline and fails closed if `adapter.Descriptor()` is absent.
+- Source boundary decided (ADR-0002): core is source-agnostic behind a `registry/` source port; Hugging Face is the first adapter, local mirrors second, proprietary/custom registries add `adapters/source/*` without core/spec changes; closed-model API-only endpoints are out of scope.
 - v1 assumes fixed models/no fine-tuning (`Q95`; `Q24`/`Q25` open); untrusted-update verification is a Drydock/Convoy supply-chain obligation (digest + provenance + cross-artifact agreement).
 - **Active next:** D0 task in [TASKS.md](TASKS.md) (`dd-model-spec-schema`); D1 tasks start after D0 schema lands for the laptop vertical slice.
 
@@ -13,13 +14,13 @@
 | ID | Phase | Scope | Depends on | Exit gate | Status |
 |---|---|---|---|---|---|
 | **D0** | Contracts and scope lock | `drydock-model/v1` **types + validator + fixtures (no emission yet)**; canonical field/digest/path mapping to Convoy manifest/descriptor; fixed-model/no-fine-tune boundary; stdlib-only core | Order-0 O0-02 | Spec/validation/mapping tests reviewed; no blocking ambiguity | **In progress (active next)** |
-| **D1** | Resolver, cache, verifier | Pinned `hf://` + local-mirror source parser/resolver; content-addressed cache layout/quota/resume (owned by source parser task); index/shard hash/size/provenance verification; token redaction | D0 | Offline fixtures pass; corrupt/partial cache fail-closed; no runtime network path | **Planned (starts after D0)** |
+| **D1** | Source port, resolver, cache, verifier | Source-agnostic `registry/` port + `adapters/source/hf/` (pinned `hf://` + configurable HF-compatible endpoint, gated secret refs) + `adapters/source/local/` mirror adapter; content-addressed cache layout/quota/resume (owned by source task); index/shard hash/size/provenance verification; token redaction | D0 | Offline fixtures pass incl. fake non-HF adapter proving core independence; corrupt/partial cache fail-closed; no runtime network path; core has no adapter/vendor imports | **Planned (starts after D0)** |
 | **D2** | Inspection, variants, conversion | Tokenizer/chat-template extraction from produced artifact; text-only guard; prefer existing GGUF; optional safetensors→GGUF boundary with pinned toolchain; native/export variant specs | D1 | Fixture/mock conversion tests; unsupported modalities/architectures fail explicitly | Planned |
 | **D3** | Model-artifact emission, CLI, bundles, Convoy integration | Emit/validate `drydock-model/v1` specs from prepared artifacts; `cmd/drydock` resolve/fetch/prepare/verify/bundle; deterministic offline bundles/retention/rollback; Convoy laptop-slice integration | D0–D2 | Offline end-to-end workflow; Convoy offline validation/descriptor ownership preserved; evidence recorded | Planned |
-| **D4** | Hardening and future variants | Supply-chain signatures/gated mirrors/DTN automation; Keel/Mandate hooks; direct-safetensors/VLM research; scale/disk stress | D3 | Accepted hardening requirements verified/evidence recorded | Planned |
+| **D4** | Hardening and future variants | Supply-chain signatures/gated mirrors/DTN automation; optional generic static-URL adapter (explicit digest/size) and proprietary source adapter packaging; Keel/Mandate hooks; direct-safetensors/VLM research; scale/disk stress | D3 | Accepted hardening requirements verified/evidence recorded | Planned |
 
 ## Constraints
 
-- Do not emit `engine.ModelDescriptor`; do not import Quay runtime internals, Linkport internals, or vendor transports in core.
+- Do not emit `engine.ModelDescriptor`; do not import Quay runtime internals, Linkport internals, `adapters/`, or source/vendor SDKs in core. Source adapters live under `adapters/source/*` and implement the `registry` port.
 - Network access only in explicit prepare/fetch; runtime is offline and never downloads/changes models.
 - v1 text-only; `certification_claim: none` (deployment/productization extra, not a DICE mandate).

@@ -14,7 +14,6 @@ const ModulePrefix = "github.com/LatentLink/drydock"
 
 var coreRoots = []string{
 	ModulePrefix + "/registry",
-	ModulePrefix + "/hf",
 	ModulePrefix + "/cache",
 	ModulePrefix + "/verify",
 	ModulePrefix + "/convert",
@@ -107,6 +106,14 @@ func policiesFor(importPath string) (prod, test policy, ok bool) {
 	case importPath == ModulePrefix:
 		p := policy{rule: "module root documentation package imports stdlib only", allows: isStdlib}
 		return p, p, true
+	case hasPrefix(importPath, ModulePrefix+"/adapters/source"):
+		prod := policy{rule: "source adapters may import only stdlib and the registry source-port contract", allows: func(imp string) bool {
+			return isStdlib(imp) || hasPrefix(imp, ModulePrefix+"/registry")
+		}}
+		testPolicy := policy{rule: "source adapter tests may additionally import own source adapter packages", allows: func(imp string) bool {
+			return isStdlib(imp) || hasPrefix(imp, ModulePrefix+"/registry") || hasPrefix(imp, ModulePrefix+"/adapters/source")
+		}}
+		return prod, testPolicy, true
 	case hasPrefix(importPath, ModulePrefix+"/adapters"):
 		p := policy{rule: "adapters may import only stdlib, own module core/adapters, Linkport public contract/ports, and the Quay public runtime facade", allows: func(imp string) bool {
 			if isStdlib(imp) || ownAdapterDependency(imp) {

@@ -2,14 +2,15 @@
 
 ## Purpose
 
-Drydock is the model artifact registry and Hugging Face on-ramp for LatentLink: pin/fetch/verify/inspect/convert/cache/package models and emit `drydock-model/v1` artifact specs + resolved local artifacts for Convoy/Quay engine adapters.
+Drydock is the vendor-neutral model artifact registry and source on-ramp for LatentLink (Hugging Face first, local mirrors, and pluggable source adapters): pin/fetch/verify/inspect/convert/cache/package models and emit `drydock-model/v1` artifact specs + resolved local artifacts for Convoy/Quay engine adapters.
 
 ## Boundaries
 
 - Go module `github.com/LatentLink/drydock`; docs-first scaffold (no implementation yet).
 - Do not implement inference/runtime/engine descriptors, policy/ROE, trust/revocation, coordination/control, simulation/evaluation, transport, or telemetry sinks.
 - Do not emit `engine.ModelDescriptor` directly; Quay descriptors remain adapter-derived and validated by Convoy through the engine adapter.
-- Never import Quay runtime internals, Linkport internals, or vendor transports in core. Optional adapters use public contracts only.
+- Never import Quay runtime internals, Linkport internals, or vendor transports in core. Optional integration adapters use public contracts only.
+- Core (`registry`, `cache`, `verify`, `convert`, `model_spec`, `bundle`) is source-agnostic and never imports `adapters/` or source/vendor SDKs. Source adapters live under `adapters/source/*`, implement the `registry` source port, and are wired explicitly by `cmd`/tests; no global adapter registry. Source adapters use stdlib + `registry/` only (no cache/verify/model_spec/cmd/tools/vendor imports); any future third-party SDK requires an explicit license-vetted dependency-policy update plus matching archtest/depguard/smoke coverage. Hugging Face is one adapter, not core coupling; proprietary/custom registries add source adapters without changing core or `drydock-model/v1`. Closed-model API-only endpoints are out of scope (Quay engine adapters/policy).
 - Runtime/prepare split: network only in explicit prepare/fetch; runtime is offline and never downloads/changes models. v1 text-only; no fine-tuning/adaptation (`Q24`/`Q25` open; `Q95` fixed models).
 - Do not write into Quay KV/checkpoint/session paths or clear Quay quarantine markers; Drydock cache is content-addressed/deletable.
 

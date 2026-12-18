@@ -8,7 +8,7 @@ tags: [drydock, roadmap, planning]
 
 Canonical sequence/status/exit gates live in [ROADMAP.md](../../ROADMAP.md); active task queue is [TASKS.md](../../TASKS.md). This document remains the detailed phase narrative.
 
-Status: docs-first scaffold; no implementation yet. Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning).
+Status: docs-first scaffold; no implementation yet. Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning). Source port/adapters decided in [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
 
 ## Phase 0 — Contracts and scope lock (D0)
 
@@ -19,7 +19,9 @@ Status: docs-first scaffold; no implementation yet. Order-0 O0-02 decided (Drydo
 
 ## Phase 1 — Resolver, cache, and verifier (D1)
 
-- Implement `registry/` and `hf/`: parse pinned `hf://`/local mirror sources, resolve revision metadata, cache layout, resume/quota, token/Keyring references.
+- Implement source-agnostic `registry/` port and explicit adapter wiring: canonical locator/resolved immutable pin/file manifest/open-download contract, typed errors, no global registry.
+- Implement `adapters/source/hf/` (`hf://<org>/<repo>@<pinned-revision>`, configurable Hub-compatible internal/mirror endpoint, reject floating/unversioned refs and resolve pinned tags/short SHAs to immutable commits, gated tokens via Keyring/secret refs) and `adapters/source/local/` (offline directory/mirror with declared digest verification); own cache layout, content-addressed keying, quota/resume hooks, token redaction. Source adapters use stdlib + `registry/` only; core owns content verification.
+- Add a fake non-HF source adapter fixture proving proprietary/custom registries extend the adapter set without core or `drydock-model/v1` changes.
 - Implement `verify/`: index/shard hash/size verification, corrupt/partial cache fail-closed, license/provenance metadata extraction.
 - Add fixture-based tests with no live network; token redaction negative tests.
 - **Exit:** offline fixtures pass; cache/verify invariants tested; no runtime download path.
@@ -41,6 +43,7 @@ Status: docs-first scaffold; no implementation yet. Order-0 O0-02 decided (Drydo
 ## Phase 4 — Hardening and future variants (D4)
 
 - Supply-chain/signature options, gated-repo/enterprise mirrors, DTN/sneakernet automation, Keel encryption integration, Mandate license/purpose policy hooks.
+- Optional generic static-URL source adapter (requires explicit expected digest/size; no implicit trust), proprietary registry adapter packaging/distribution, and closed-model API boundary review.
 - Optional direct-safetensors runtime variant specs and VLM/VLA multimodal preparation research (not v1).
 - Scale/large-shard/disk-quota stress tests; rerun docs/conformance gates.
 - **Exit:** accepted hardening requirements verified and recorded in evidence.

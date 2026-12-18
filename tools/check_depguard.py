@@ -17,6 +17,10 @@ LINT = ROOT / ".bin" / "golangci-lint"
 LINKPORT_STUB = ROOT / "zz_depguard_linkport_stub"
 QUAY_STUB = ROOT / "zz_depguard_quay_stub"
 GOWORK = ROOT / "zz_depguard_smoke.work"
+OWN_STUB_FILES = [
+    ROOT / "registry" / "zz_depguard_registry_tmp.go",
+    ROOT / "cache" / "zz_depguard_cache_tmp.go",
+]
 CREATED_DIRS: set[Path] = set()
 
 
@@ -68,6 +72,10 @@ def setup_workspace() -> None:
             path = stub / relpath
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
+    for stub in OWN_STUB_FILES:
+        ensure_dir(stub.parent)
+        pkg = stub.parent.name
+        stub.write_text(f"package {pkg}\n\nconst ZZDepguardSmokeMarker = 1\n", encoding="utf-8")
     GOWORK.write_text(
         f"go {version}\n\nuse (\n\t.\n\t./zz_depguard_linkport_stub\n\t./zz_depguard_quay_stub\n)\n",
         encoding="utf-8",
@@ -78,6 +86,8 @@ def cleanup_workspace() -> None:
     GOWORK.unlink(missing_ok=True)
     shutil.rmtree(LINKPORT_STUB, ignore_errors=True)
     shutil.rmtree(QUAY_STUB, ignore_errors=True)
+    for stub in OWN_STUB_FILES:
+        stub.unlink(missing_ok=True)
 
 
 def remove_stale_artifacts() -> None:
@@ -191,6 +201,21 @@ def main() -> int:
                     True,
                 ),
                 (
+                    "adapters/source/fixture/zz_depguard_allow_tmp.go",
+                    'package fixture\n\nimport "github.com/LatentLink/drydock/registry"\n\nvar _ = registry.ZZDepguardSmokeMarker\n',
+                    False,
+                ),
+                (
+                    "adapters/source/fixture/zz_depguard_fail_runtime_tmp.go",
+                    'package fixture\n\nimport _ "github.com/LatentLink/quay/runtime"\n',
+                    True,
+                ),
+                (
+                    "adapters/source/fixture/zz_depguard_fail_cache_tmp.go",
+                    'package fixture\n\nimport _ "github.com/LatentLink/drydock/cache"\n',
+                    True,
+                ),
+                (
                     "cmd/drydock/zz_depguard_allow_tmp.go",
                     'package main\n\nimport (\n\t"github.com/LatentLink/linkport/endpoint"\n\t"github.com/LatentLink/linkport/ports"\n\t"github.com/LatentLink/quay/runtime"\n)\n\nvar _ = endpoint.ZZDepguardSmokeMarker\nvar _ = ports.ZZDepguardSmokeMarker\nvar _ = runtime.ZZDepguardSmokeMarker\n\nfunc main() {}\n',
                     False,
@@ -204,8 +229,8 @@ def main() -> int:
             results = [run_case(relpath, content, expect) for relpath, content, expect in cases]
             return 0 if all(results) else 1
         finally:
-            cleanup_fixture_dirs()
             cleanup_workspace()
+            cleanup_fixture_dirs()
             remove_stale_artifacts()
 
 
