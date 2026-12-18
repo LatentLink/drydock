@@ -51,3 +51,13 @@ Do not claim commands/tests pass until run and recorded.
 - Removed `dd-model-spec-schema` from `TASKS.md`; D1 is active next.
 - Verification: `task check` passed (14 depguard smoke cases, archtest, test -race, build, workflows, docs links 20 files + 7 tests); `task cover` 91.8% (threshold 75.0%).
 - Reviewer follow-up fixes: switched strict decoding to stdlib `encoding/json/v2` (`RejectUnknownMembers`, case-sensitive/duplicate-key rejection), enforced lowercase canonical sha256 digests, primary artifact format/quantization agreement, duplicate-location rejection, added coverage/tests, and updated status docs/evidence. Re-verified `task check` passed (14 smoke cases, 20 docs + 7 tests) and `task cover` 92.1%.
+
+## 2026-12-18 — D1 `dd-source-pin-parser` and `dd-verify-fixture-baseline` implementation
+
+- Added `registry/`: source port (`Source`), canonical locator/file/resolved types, typed source errors, secret resolver interface, and explicit `Router` (no global adapter registry); fake non-HF adapter test proves extension without core changes.
+- Added `adapters/source/hf/`: stdlib-only `hf://<org>/<repo>@<pinned-revision>` parser (refuses floating main/master/HEAD/latest), configurable Hub-compatible endpoint, injected secret-ref auth with safe errors, tag/short-SHA -> immutable commit resolution, LFS digest/file manifest, offset/ranged Open; httptest offline tests incl. auth/no-secret-leak.
+- Added `adapters/source/local/`: offline `local://` directory mirror with deterministic file manifest/content digests and offset Open; traversal/missing/empty fail closed.
+- Added `cache/`: `drydock-cache/v1` entries under `sources/<key>`, content-addressed `objects/sha256/...`, quota checks, atomic writes, object read/put verification, and `.partial` resume-offset hooks.
+- Added `verify/`: verifies cached object hashes/sizes fail-closed, requires/checks `model.safetensors.index.json` weight_map/shard presence/size totals, extracts partial license/provenance config metadata, and ensures errors do not echo corrupt content/secrets; fixtures under `verify/testdata/`.
+- Dependency compliance: source adapters import stdlib + `registry` only; core packages stdlib/own core only; archtest/depguard pass; no top-level `hf` package.
+- Verification: `task check` passed (14 smoke cases, archtest, race tests, build, workflows, docs links 20 files + 7 tests); `task cover` 84.0% (threshold 75.0%). Removed completed D1 tasks; D2 next.

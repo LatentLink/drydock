@@ -8,7 +8,7 @@ tags: [drydock, roadmap, planning]
 
 Canonical sequence/status/exit gates live in [ROADMAP.md](../../ROADMAP.md); active task queue is [TASKS.md](../../TASKS.md). This document remains the detailed phase narrative.
 
-Status: D0 `model_spec` implemented and verified; D1 source port/cache/verifier active next. Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning). Source port/adapters decided in [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
+Status: D0 `model_spec` and D1 source port/cache/verifier implemented and verified; D2 inspection/variants/conversion next. Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning). Source port/adapters decided in [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
 
 ## Phase 0 — Contracts and scope lock (D0)
 
@@ -24,7 +24,7 @@ Status: D0 `model_spec` implemented and verified; D1 source port/cache/verifier 
 - Add a fake non-HF source adapter fixture proving proprietary/custom registries extend the adapter set without core or `drydock-model/v1` changes.
 - Implement `verify/`: index/shard hash/size verification, corrupt/partial cache fail-closed, license/provenance metadata extraction.
 - Add fixture-based tests with no live network; token redaction negative tests.
-- **Exit:** offline fixtures pass; cache/verify invariants tested; no runtime download path.
+- **Exit:** offline fixtures pass; cache/verify invariants tested; no runtime download path. **Complete:** `registry` port/router, HF/local adapters, `cache` layout/quota/resume, `verify` index/shard/cache checks; coverage 84.0%.
 
 ## Phase 2 — Artifact inspection, variants, and conversion (D2)
 
