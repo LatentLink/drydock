@@ -12,4 +12,4 @@ Drydock is a deployment/productization component, not an inference runtime and n
 - Detailed phase notes: [`docs/planning/roadmap.md`](docs/planning/roadmap.md)
 - DICE relationship: [`docs/program/dice-alignment.md`](docs/program/dice-alignment.md)
 
-Status: D0–D3 implemented plus standalone private-HF credential/fetch workflow (`env:`/`file:` credential refs, streaming/resumable cache downloads, fetched-cache prepare); remaining D4 hardening pending.
+Status: D0–D3 implemented plus D4 delivered items (standalone `env:`/`file:` credential refs, private HF-compatible fetch/prepare, static HTTPS URL adapter). Remaining D4 backlog (supply-chain signatures/gated mirrors/DTN automation, proprietary adapter packaging, Keel/Mandate hooks, direct-safetensors/VLM research, scale/disk stress, deferred install/SSH auth) is deferred pending prioritization.

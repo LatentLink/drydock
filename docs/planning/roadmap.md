@@ -8,7 +8,7 @@ tags: [drydock, roadmap, planning]
 
 Canonical sequence/status/exit gates live in [ROADMAP.md](../../ROADMAP.md); active task queue is [TASKS.md](../../TASKS.md). This document remains the detailed phase narrative.
 
-Status: D0–D4 (standalone credentials/private HF fetch) implemented and verified; remaining D4 hardening items are queued for prioritization. Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning). Source port/adapters decided in [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
+Status: D0–D3 and D4 delivered items (standalone credentials/private HF-compatible fetch + static HTTPS URL adapter) implemented and verified; remaining D4 backlog is deferred pending prioritization (DD-REQ-014–018). Order-0 O0-02 decided (Drydock owns `drydock-model/v1`; adapter-derived descriptors; fixed models/no fine-tuning). Source port/adapters decided in [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
 
 ## Phase 0 — Contracts and scope lock (D0)
 
@@ -42,8 +42,6 @@ Status: D0–D4 (standalone credentials/private HF fetch) implemented and verifi
 
 ## Phase 4 — Hardening and future variants (D4)
 
-- Supply-chain/signature options, gated-repo/enterprise mirrors, DTN/sneakernet automation, Keel encryption integration, Mandate license/purpose policy hooks.
-- Optional generic static-URL source adapter (requires explicit expected digest/size; no implicit trust), proprietary registry adapter packaging/distribution, and closed-model API boundary review.
-- Optional direct-safetensors runtime variant specs and VLM/VLA multimodal preparation research (not v1).
-- Scale/large-shard/disk-quota stress tests; rerun docs/conformance gates.
-- **Exit:** accepted hardening requirements verified and recorded in evidence.
+- **Delivered:** standalone credentials (`env:`/permission-checked `file:`) and private HF-compatible fetch/prepare; optional generic static-URL source adapter (explicit digest/size; no implicit trust).
+- **Deferred backlog (DD-REQ-014–018):** supply-chain signatures/attestations/gated mirrors/DTN-sneakernet automation; proprietary registry adapter packaging/distribution and closed-model API boundary review; Keel encryption/retention and Mandate license/purpose-policy hooks; optional direct-safetensors runtime variant specs and VLM/VLA multimodal preparation research; scale/large-shard/disk-quota stress tests; release-binary install/user-PATH and SSH-key/SSH-agent private-platform auth.
+- **Exit:** deferred backlog requirements verified and recorded in evidence when prioritized; no active D4 claims until started.

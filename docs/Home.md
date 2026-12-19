@@ -23,7 +23,7 @@ Drydock is **not** an inference runtime, policy engine, coordinator, controller,
 
 ## Status
 
-D0–D2 core packages are implemented: `model_spec`, `registry` source port + HF/local adapters, `cache`, `verify`, `inspect`, and `convert` selection/GGUF boundary. D3 CLI/emission/bundles/Convoy integration remains planned; do not claim CLI/runtime-prepare behavior until implemented and tested.
+D0–D3 are implemented: `model_spec`, `registry` source port + HF/local/static-URL adapters, `cache`, `verify`, `inspect`, `convert`, `emit`, `bundle`, and `cmd/drydock` validate/emit/bundle/prepare/fetch/verify with offline Convoy validation evidence. D4 delivered standalone `env:`/`file:` credentials and private HF-compatible fetch/prepare; remaining D4 backlog (DD-REQ-014–018) is deferred pending prioritization.
 
 Core related projects:
 
