@@ -1,10 +1,10 @@
 ---
-title: Drydock Quickstart and Planned CLI Contracts
+title: Drydock Quickstart and CLI Contracts
 status: active
 tags: [drydock, usage, cli, huggingface, safetensors, offline]
 ---
 
-# Drydock Quickstart and Planned CLI Contracts
+# Drydock Quickstart and CLI Contracts
 
 Status: **v1 offline CLI implemented**: D0–D3 core packages, `cmd/drydock resolve/fetch/prepare/verify/bundle`, spec emission, deterministic bundles, standalone private-HF auth (`env:`/`file:` credential refs, streaming/resumable cache downloads, fetched-cache prepare), and the 2026-12-19 non-PASO audit remediation are implemented. `prepare` accepts an existing GGUF or runs safetensors→GGUF conversion through `convert.PrepareGGUF` with explicit pinned toolchain paths, sha256 digests, and version label.
 
@@ -52,7 +52,7 @@ Conversion notes: pinned convert script and quantize binary digests are verified
 - **Installable program/PATH (deferred):** release binaries with checksums plus an install script/package-manager path so users can put `drydock` on PATH; installation itself remains offline/credential-safe.
 - **SSH-key private platforms (deferred):** a future source adapter can download proprietary models from SSH-key/SSH-agent-authenticated endpoints (for example git/SSH registries), using injected credential/key refs, host-key verification, and redacted errors; keys never enter specs/cache/bundles or runtime execution. This is planned, not implemented in D4.
 
-## Planned commands
+## Commands
 
 ```bash
 # Resolve/pin a source through a Drydock source adapter and inspect metadata without conversion
@@ -63,7 +63,7 @@ drydock resolve hf://org/model@<pinned-revision>
 drydock fetch hf://org/model@<pinned-revision> --cache /var/lib/drydock/cache
 
 # Prepare a runtime variant (e.g. GGUF for llama.cpp), pinned toolchain
-drydock prepare hf://org/model@<pinned-revision> --format gguf --quant q4_k_m   --cache /var/lib/drydock/cache --out /var/lib/drydock/artifacts/scout
+drydock prepare hf://org/model@<pinned-revision> --format gguf --quantization q4_k_m --cache /var/lib/drydock/cache --out /var/lib/drydock/artifacts/scout
 
 # Verify a local cache or bundle offline
 drydock verify /var/lib/drydock/artifacts/scout
@@ -71,8 +71,6 @@ drydock verify /var/lib/drydock/artifacts/scout
 # Create an offline/sneakernet/DTN bundle
 drydock bundle /var/lib/drydock/artifacts/scout --out /media/transfer/scout.bundle
 
-# List cached/resolved model specs
-drydock list --cache /var/lib/drydock/cache
 ```
 
 ## Example model-artifact spec shape
@@ -103,7 +101,7 @@ This is **not** a Quay `engine.ModelDescriptor`; Convoy/engine adapter construct
 
 ### Source locators and proprietary registries
 
-`source` is a Drydock source locator, not a Convoy- or Quay-owned protocol. v1 ships a Hugging Face adapter (`hf://<org>/<repo>@<pinned-revision>`; configurable HTTPS Hub-compatible endpoint for internal/mirror registries, explicit insecure-HTTP opt-in for local testing only; reject floating/unversioned refs and resolve pinned refs to immutable 40-hex commits; gated tokens via Keyring/secret refs only) and a local-mirror adapter. An internal object store, OCI registry, bespoke model API, or internal HF-compatible hub is supported by adding a source adapter under `adapters/source/*` behind the `registry/` port and wiring it in `drydock`; no core or `drydock-model/v1` change is needed. A raw static `https://` URL is not a trusted source by itself; an optional generic URL adapter requires explicit expected digest/size. Closed-model API-only endpoints are not Drydock artifacts (handled by Quay engine adapters and policy). See [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
+`source` is a Drydock source locator, not a Convoy- or Quay-owned protocol. v1 ships a Hugging Face adapter (`hf://<org>/<repo>@<pinned-revision>`; configurable HTTPS Hub-compatible endpoint for internal/mirror registries, explicit insecure-HTTP opt-in for local testing only; reject floating/unversioned refs and resolve pinned refs to immutable 40-hex commits; gated tokens via `env:`/`file:` credential refs now, OS keyring/secret-manager refs future) and a local-mirror adapter. An internal object store, OCI registry, bespoke model API, or internal HF-compatible hub is supported by adding a source adapter under `adapters/source/*` behind the `registry/` port and wiring it in `drydock`; no core or `drydock-model/v1` change is needed. A raw static `https://` URL is not a trusted source by itself; the implemented static HTTPS URL adapter requires explicit expected digest/size. Closed-model API-only endpoints are not Drydock artifacts (handled by Quay engine adapters and policy). See [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
 
 ### Spec ↔ Convoy manifest ↔ descriptor mapping (O0-02)
 
@@ -127,10 +125,10 @@ This is **not** a Quay `engine.ModelDescriptor`; Convoy/engine adapter construct
 3. On the edge device: `drydock verify` then configure Convoy `model_spec`/`model_path`; no runtime network access.
 4. Runtime loading uses Quay's engine adapter; Drydock does not talk to the internet during run.
 
-## Planned errors/exit codes
+## Errors/exit codes
 
 - `0` success; `1` I/O/runtime/verification failure; `2` invalid usage/config; `3` network/prepare failure (partial state rolled back or retained in a Drydock-local failed-staging area — not Quay quarantine/containment).
-- Tokens use Keyring/secret references (Keyring v1 is host-level refs) or deployment env allowlist (process-wide; no per-agent credential isolation claim); never printed in logs/specs.
+- Tokens use credential refs (`env:` or permission-checked `file:`; Keyring-based refs remain future) or a deployment env allowlist (process-wide; no per-agent credential isolation claim); never printed in logs/specs.
 
 ## Boundaries
 

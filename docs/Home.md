@@ -16,7 +16,7 @@ Drydock is **not** an inference runtime, policy engine, coordinator, controller,
 |---|---|---|
 | **Architecture** | Components, boundaries, data/control flow, integration constraints | [Architecture Home](architecture/Home.md) |
 | **Requirements** | Numbered Drydock requirements and acceptance criteria | [Requirements Home](requirements/Home.md) |
-| **Usage** | Planned CLI/config flows and source locator examples (Hugging Face first) | [Usage Home](usage/Home.md) |
+| **Usage** | Implemented CLI/config flows and source locator examples (Hugging Face first) | [Usage Home](usage/Home.md) |
 | **Planning** | Phased roadmap, open questions, evidence log | [Planning Home](planning/Home.md) |
 | **Program** | DICE relationship, boundaries, and non-goals | [Program Home](program/Home.md) |
 | **Decisions** | Architecture decision records | [ADR-0001: Boundaries and Integration](decisions/ADR-0001-boundaries-and-integration.md), [ADR-0002: Model Source Ports and Adapters](decisions/ADR-0002-model-source-ports-and-adapters.md) |
