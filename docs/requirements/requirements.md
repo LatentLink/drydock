@@ -6,7 +6,7 @@ tags: [drydock, requirements, huggingface, models]
 
 # Drydock Requirements
 
-Status: planned v1 requirements; D0–D2 core packages implemented, D3/D4 pending. Requirement IDs are stable; acceptance is testable/offline unless explicitly marked opt-in.
+Status: v1 requirements; D0–D3 and D4 delivered items (standalone credential refs, private HF-compatible fetch/prepare, static HTTPS URL adapter) implemented; remaining D4 backlog deferred (DD-REQ-014–020). Requirement IDs are stable; acceptance is testable/offline unless explicitly marked opt-in.
 
 | ID | Requirement | Acceptance / verification |
 |---|---|---|
@@ -28,3 +28,5 @@ Status: planned v1 requirements; D0–D2 core packages implemented, D3/D4 pendin
 | **DD-REQ-016** | (Deferred D4 backlog) Supply-chain hardening: bundle/spec signatures/provenance attestations/SBOMs and trust-root verification, gated/enterprise mirror automation, and deterministic DTN/sneakernet bundle workflows; offline verification without runtime downloads or inline secrets. | Deferred; when prioritized verify signature/trust-root/offline verification, gated mirror auth refs, DTN bundle determinism/redaction, and no runtime network path. |
 | **DD-REQ-017** | (Deferred D4 backlog) Scale/large-shard/disk-quota stress verification and reproducible performance/disk reports without changing runtime offline/credential-safety guarantees. | Deferred; when prioritized run fixtures/benchmarks for large shards, quota pressure, resume, and deterministic cleanup; record evidence. |
 | **DD-REQ-018** | (Deferred D4 backlog) Integration hooks for Keel storage encryption/retention and Mandate license/purpose-policy metadata via public contracts without core adapter/vendor imports; Drydock records metadata, external products enforce policy/encryption. | Deferred; when prioritized verify public-contract adapters/fixtures, metadata preservation, no adapter/vendor imports in core, and docs alignment. |
+| **DD-REQ-019** | (Deferred D4 backlog) Proprietary/custom source-adapter packaging/distribution and closed-model API-boundary review without core/spec changes or runtime downloads. | Deferred; when prioritized verify adapter packaging/distribution, explicit auth/digest fail-closed behavior, no core/vendor imports, and docs alignment. |
+| **DD-REQ-020** | (Deferred D4 backlog) Direct-safetensors runtime variant specs/export runtime research and VLM/VLA multimodal preparation research (not v1 text-only). | Deferred; when prioritized record runtime/architecture decisions, metadata/tokenizer/template requirements, and explicit unsupported-modality rejection. |

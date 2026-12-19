@@ -7,4 +7,4 @@
 
 ## Queue
 
-No active tasks — D0–D3 and D4 delivered items (standalone credentials/private-source fetch + static HTTPS URL adapter) are complete. Remaining D4 backlog is deferred pending prioritization and tracked by DD-REQ-014–018: supply-chain signatures/gated mirrors/DTN automation, release-binary install/user PATH, SSH-key/SSH-agent private-platform auth, proprietary adapter packaging, Keel/Mandate hooks, direct-safetensors/VLM research, scale/disk stress.
+No active tasks — D0–D3 and D4 delivered items (standalone credentials/private-source fetch + static HTTPS URL adapter) are complete. Remaining D4 backlog is deferred pending prioritization and tracked by DD-REQ-014–020: supply-chain signatures/gated mirrors/DTN automation, release-binary install/user PATH, SSH-key/SSH-agent private-platform auth, proprietary adapter packaging, Keel/Mandate hooks, direct-safetensors/VLM research, scale/disk stress.
