@@ -6,7 +6,7 @@ tags: [drydock, usage, cli, huggingface, safetensors, offline]
 
 # Drydock Quickstart and Planned CLI Contracts
 
-Status: **v1 offline CLI implemented**: D0–D3 core packages, `cmd/drydock resolve/fetch/prepare/verify/bundle`, spec emission, deterministic bundles, and standalone private-HF auth (`env:`/`file:` credential refs, streaming/resumable cache downloads, fetched-cache prepare) are implemented; conversion execution remains a pinned-toolchain boundary (CLI offline prepare accepts existing GGUF).
+Status: **v1 offline CLI implemented**: D0–D3 core packages, `cmd/drydock resolve/fetch/prepare/verify/bundle`, spec emission, deterministic bundles, standalone private-HF auth (`env:`/`file:` credential refs, streaming/resumable cache downloads, fetched-cache prepare), and the 2026-12-19 non-PASO audit remediation are implemented. `prepare` accepts an existing GGUF or runs safetensors→GGUF conversion through `convert.PrepareGGUF` with explicit pinned toolchain paths, sha256 digests, and version label.
 
 ## Standalone private registry / real-fetch flow
 
@@ -17,17 +17,35 @@ drydock fetch hf://org/model@<pinned-revision> \
   --credential-ref env:HF_TOKEN \
   --cache /var/lib/drydock/cache
 
-# Prepare from the fetched cache entry (existing GGUF artifact in v1 CLI)
+# Prepare from the fetched cache entry (existing GGUF artifact)
 drydock prepare hf://org/model@<pinned-revision> \
   --endpoint https://hub.internal --credential-ref env:HF_TOKEN \
   --cache /var/lib/drydock/cache --out /var/lib/drydock/artifacts/scout \
   --format gguf --quantization q4_k_m --model-id scout-model --version 1.0.0
 
+# Or convert safetensors→GGUF with explicit pinned toolchain tool digests/version
+drydock prepare hf://org/model@<pinned-revision> \
+  --endpoint https://hub.internal --credential-ref env:HF_TOKEN \
+  --cache /var/lib/drydock/cache --out /var/lib/drydock/artifacts/scout \
+  --format gguf --quantization q4_k_m --model-id scout-model --version 1.0.0 \
+  --toolchain-python /opt/pinned/bin/python \
+  --toolchain-convert-script /opt/pinned/convert_hf_to_gguf.py \
+  --toolchain-convert-script-digest sha256:<64-hex> \
+  --toolchain-quantize /opt/pinned/llama-quantize \
+  --toolchain-quantize-digest sha256:<64-hex> \
+  --toolchain-version pinned-v1
+
 # Verify offline/spec or bundle, then hand spec/artifact to Convoy validate/run
 drydock verify /var/lib/drydock/artifacts/scout/spec.json
 ```
 
-Credential refs: `env:NAME` (environment lookup) and `file:PATH` (regular file with no group/other permission bits) are wired now; OS keyring (`keyring:`), secret managers, and arbitrary shell helpers are future D4 adapters. Tokens are never written to specs, cache entries, or bundles and are never echoed in errors. `fetch` streams large LFS objects through resumable `.partial` cache files at offset; `prepare --cache` consumes the fetched entry (metadata inspection uses cached files, so no extra download). Offline edge nodes only need `drydock verify` + Convoy.
+Credential refs: `env:NAME` (environment lookup) and `file:PATH` (regular file with no group/other permission bits) are wired now; OS keyring (`keyring:`), secret managers, and arbitrary shell helpers are future D4 adapters. Tokens are never written to specs, cache entries, or bundles and are never echoed in errors. `fetch` streams large LFS objects through resumable `.partial` cache files at offset; metadata/non-LFS files are streamed to unique staging files and content-addressed objects without whole-file buffering. `prepare --cache` consumes the fetched entry and copies pinned metadata files into the output directory. Offline edge nodes only need `drydock verify` + Convoy.
+
+HF-compatible endpoints must use HTTPS. Plain `http://` is rejected unless `--allow-insecure-http` is passed explicitly for local testing. Resolved revisions must be immutable 40-hex git commit SHAs; tags/short SHAs are resolved through the Hub API and non-40-hex commits fail closed.
+
+Conversion notes: pinned convert script and quantize binary digests are verified before execution; tool paths must be existing regular files; quantization/argument values with leading `-` or control characters are rejected; subprocesses run with a minimal allowlisted environment (no arbitrary host secret env vars); intermediate `converted.gguf` and failed output files are cleaned up. Metadata/artifacts: emitted specs require lowercase sha256 `digest` values on tokenizer/chat-template metadata and include existing `config.json`/`tokenizer_config.json`/`tokenizer.json`/`chat_template.jinja`/`README.md` files as digest-pinned non-primary artifacts copied into the output so offline bundles carry and verify them.
+
+**Unsigned caveat / Convoy caveat:** `drydock-model/v1` specs and offline bundles are unsigned deterministic integrity containers. Verification catches corruption/tampering relative to declared digests/sizes, but anyone can rewrite content and recompute digests; there is no signature/trust-root/SBOM attestation yet (deferred DD-REQ-016). Convoy `validate` checks declared spec/manifest/descriptor values only and does not re-hash or verify signatures. Do not read Drydock verification or Convoy's overview as proof of publisher authenticity or delivered C3 provider/drainer/egress capability; see Convoy ROADMAP for C3 status.
 
 ## Deferred installation and SSH-key source plans
 
@@ -57,7 +75,7 @@ drydock bundle /var/lib/drydock/artifacts/scout --out /media/transfer/scout.bund
 drydock list --cache /var/lib/drydock/cache
 ```
 
-## Example model-artifact spec (planned shape)
+## Example model-artifact spec shape
 
 ```json
 {
@@ -70,11 +88,14 @@ drydock list --cache /var/lib/drydock/cache
   "quantization": "q4_k_m",
   "artifact_path": "/var/lib/drydock/artifacts/scout/model.gguf",
   "hash": "sha256:...",
-  "tokenizer": {"name": "...", "version": "...", "vocab_size": 32000},
-  "chat_template": {"name": "...", "version": "...", "format": "..."},
+  "tokenizer": {"name": "...", "version": "...", "vocab_size": 32000, "digest": "sha256:<64-hex>"},
+  "chat_template": {"name": "...", "version": "...", "format": "...", "digest": "sha256:<64-hex>"},
   "license": {"spdx": "...", "name": "...", "url": "..."},
   "provenance": {"source": "hf://...", "version": "...", "digest": "sha256:source-revision-digest"},
-  "artifacts": [{"id": "gguf-q4_k_m", "kind": "weights", "platform": "linux-amd64", "format": "gguf", "quantization": "q4_k_m", "digest": "sha256:...", "location": "/var/lib/drydock/artifacts/scout/model.gguf", "size_bytes": 0}]
+  "artifacts": [
+    {"id": "primary", "kind": "weights", "platform": "linux-amd64", "format": "gguf", "quantization": "q4_k_m", "digest": "sha256:...", "location": "/var/lib/drydock/artifacts/scout/model.gguf", "size_bytes": 0},
+    {"id": "config", "kind": "metadata", "platform": "any", "format": "json", "digest": "sha256:...", "location": "/var/lib/drydock/artifacts/scout/config.json", "size_bytes": 0}
+  ]
 }
 ```
 
@@ -82,7 +103,7 @@ This is **not** a Quay `engine.ModelDescriptor`; Convoy/engine adapter construct
 
 ### Source locators and proprietary registries
 
-`source` is a Drydock source locator, not a Convoy- or Quay-owned protocol. v1 ships a Hugging Face adapter (`hf://<org>/<repo>@<pinned-revision>`; configurable Hub-compatible endpoint for internal/mirror registries; reject floating/unversioned refs and resolve pinned refs to immutable commits; gated tokens via Keyring/secret refs only) and a local-mirror adapter. An internal object store, OCI registry, bespoke model API, or internal HF-compatible hub is supported by adding a source adapter under `adapters/source/*` behind the `registry/` port and wiring it in `drydock`; no core or `drydock-model/v1` change is needed. A raw static `https://` URL is not a trusted source by itself; an optional generic URL adapter requires explicit expected digest/size. Closed-model API-only endpoints are not Drydock artifacts (handled by Quay engine adapters and policy). See [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
+`source` is a Drydock source locator, not a Convoy- or Quay-owned protocol. v1 ships a Hugging Face adapter (`hf://<org>/<repo>@<pinned-revision>`; configurable HTTPS Hub-compatible endpoint for internal/mirror registries, explicit insecure-HTTP opt-in for local testing only; reject floating/unversioned refs and resolve pinned refs to immutable 40-hex commits; gated tokens via Keyring/secret refs only) and a local-mirror adapter. An internal object store, OCI registry, bespoke model API, or internal HF-compatible hub is supported by adding a source adapter under `adapters/source/*` behind the `registry/` port and wiring it in `drydock`; no core or `drydock-model/v1` change is needed. A raw static `https://` URL is not a trusted source by itself; an optional generic URL adapter requires explicit expected digest/size. Closed-model API-only endpoints are not Drydock artifacts (handled by Quay engine adapters and policy). See [ADR-0002](../decisions/ADR-0002-model-source-ports-and-adapters.md).
 
 ### Spec ↔ Convoy manifest ↔ descriptor mapping (O0-02)
 

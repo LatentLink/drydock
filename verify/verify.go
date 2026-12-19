@@ -3,19 +3,35 @@
 package verify
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path"
+	"runtime"
 	"strings"
+	"sync"
 
 	json "encoding/json/v2"
 
 	"github.com/LatentLink/drydock/cache"
 	"github.com/LatentLink/drydock/registry"
 )
+
+const (
+	maxMetadataBytes = 4 << 20
+	copyBufferSize   = 1 << 20
+)
+
+var hashBufferPool = sync.Pool{
+	New: func() any {
+		buffer := make([]byte, copyBufferSize)
+		return &buffer
+	},
+}
 
 // Report summarizes verified cache content and extracted metadata.
 type Report struct {
@@ -44,24 +60,74 @@ type modelMetadata struct {
 // model.safetensors.index.json references and shard sizes/digests, and
 // extracts partial license/provenance metadata from config.json when present.
 func Cache(store *cache.Store, key string) (Report, error) {
+	return CacheContext(context.Background(), store, key)
+}
+
+// CacheContext is the context-aware offline cache verification entrypoint.
+// File hashing runs in a bounded worker pool while errors are reported in
+// index order for deterministic results.
+func CacheContext(ctx context.Context, store *cache.Store, key string) (Report, error) {
 	if store == nil {
 		return Report{}, errors.New("verify: cache store is required")
+	}
+	if err := ctx.Err(); err != nil {
+		return Report{}, fmt.Errorf("verify: canceled: %w", err)
 	}
 	entry, err := store.ReadEntry(key)
 	if err != nil {
 		return Report{}, fmt.Errorf("verify: read cache entry: %w", err)
 	}
+	type result struct {
+		size int64
+		err  error
+	}
+	results := make([]result, len(entry.Files))
+	workers := runtime.GOMAXPROCS(0)
+	if workers < 1 {
+		workers = 1
+	}
+	if workers > 8 {
+		workers = 8
+	}
+	if len(entry.Files) < workers {
+		workers = len(entry.Files)
+	}
+	if workers > 0 {
+		jobs := make(chan int)
+		var wait sync.WaitGroup
+		for range workers {
+			wait.Go(func() {
+				for index := range jobs {
+					file := entry.Files[index]
+					if strings.TrimSpace(file.Digest) == "" {
+						results[index] = result{err: fmt.Errorf("verify: file %q has no declared digest", file.Path)}
+						continue
+					}
+					size, verifyErr := verifyObject(ctx, store, file)
+					results[index] = result{size: size, err: verifyErr}
+				}
+			})
+		}
+		for index := range entry.Files {
+			if err := ctx.Err(); err != nil {
+				break
+			}
+			jobs <- index
+		}
+		close(jobs)
+		wait.Wait()
+		if err := ctx.Err(); err != nil {
+			return Report{}, fmt.Errorf("verify: canceled: %w", err)
+		}
+	}
 	sizes := make(map[string]int64, len(entry.Files))
 	filesByPath := make(map[string]registry.File, len(entry.Files))
 	var report Report
-	for _, file := range entry.Files {
-		if strings.TrimSpace(file.Digest) == "" {
-			return Report{}, fmt.Errorf("verify: file %q has no declared digest", file.Path)
+	for index, file := range entry.Files {
+		if results[index].err != nil {
+			return Report{}, results[index].err
 		}
-		size, verifyErr := verifyObject(store, file)
-		if verifyErr != nil {
-			return Report{}, verifyErr
-		}
+		size := results[index].size
 		sizes[file.Path] = size
 		filesByPath[file.Path] = file
 		report.Files++
@@ -120,15 +186,18 @@ func Cache(store *cache.Store, key string) (Report, error) {
 	return report, nil
 }
 
-func verifyObject(store *cache.Store, file registry.File) (int64, error) {
+func verifyObject(ctx context.Context, store *cache.Store, file registry.File) (int64, error) {
 	handle, err := store.ReadObject(file.Digest)
 	if err != nil {
 		return 0, fmt.Errorf("verify: file %q: %w", file.Path, err)
 	}
 	defer handle.Close()
 	hasher := sha256.New()
-	size, err := io.Copy(hasher, handle)
+	size, err := hashContext(ctx, hasher, handle)
 	if err != nil {
+		if ctx.Err() != nil {
+			return 0, fmt.Errorf("verify: file %q: canceled: %w", file.Path, ctx.Err())
+		}
 		return 0, fmt.Errorf("verify: file %q: read failed", file.Path)
 	}
 	actual := "sha256:" + hex.EncodeToString(hasher.Sum(nil))
@@ -141,15 +210,66 @@ func verifyObject(store *cache.Store, file registry.File) (int64, error) {
 	return size, nil
 }
 
+// HashFile streams a local file through sha256 and returns its digest and size.
+func HashFile(ctx context.Context, path string) (string, int64, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", 0, err
+	}
+	defer file.Close()
+	hasher := sha256.New()
+	size, err := hashContext(ctx, hasher, file)
+	if err != nil {
+		return "", size, err
+	}
+	return "sha256:" + hex.EncodeToString(hasher.Sum(nil)), size, nil
+}
+
+func hashContext(ctx context.Context, dst io.Writer, src io.Reader) (int64, error) {
+	bufferPtr := hashBufferPool.Get().(*[]byte)
+	defer hashBufferPool.Put(bufferPtr)
+	buffer := *bufferPtr
+	var total int64
+	for {
+		if err := ctx.Err(); err != nil {
+			return total, err
+		}
+		n, readErr := src.Read(buffer)
+		if n > 0 {
+			written := 0
+			for written < n {
+				count, writeErr := dst.Write(buffer[written:n])
+				total += int64(count)
+				written += count
+				if writeErr != nil {
+					return total, writeErr
+				}
+				if count == 0 {
+					return total, io.ErrShortWrite
+				}
+			}
+		}
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) {
+				return total, nil
+			}
+			return total, readErr
+		}
+	}
+}
+
 func readObject(store *cache.Store, digest string) ([]byte, error) {
 	handle, err := store.ReadObject(digest)
 	if err != nil {
 		return nil, fmt.Errorf("verify: read cache object: %w", err)
 	}
 	defer handle.Close()
-	data, err := io.ReadAll(handle)
+	data, err := io.ReadAll(io.LimitReader(handle, maxMetadataBytes+1))
 	if err != nil {
 		return nil, errors.New("verify: read cache object failed")
+	}
+	if len(data) > maxMetadataBytes {
+		return nil, errors.New("verify: cache metadata object exceeds size limit")
 	}
 	return data, nil
 }

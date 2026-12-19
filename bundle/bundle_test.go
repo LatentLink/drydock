@@ -1,8 +1,13 @@
 package bundle
 
 import (
+	"archive/tar"
+	"context"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -136,4 +141,184 @@ func TestBundleFailClosed(t *testing.T) {
 	if _, err := Verify(notTar); err == nil {
 		t.Fatal("Verify(not tar) succeeded")
 	}
+}
+
+func TestBundleLargeStreamingBoundedMemory(t *testing.T) {
+	dir := t.TempDir()
+	artifactPath := filepath.Join(dir, "large.gguf")
+	const size = 16 << 20
+	file, err := os.Create(artifactPath)
+	if err != nil {
+		t.Fatalf("Create() = %v", err)
+	}
+	chunk := make([]byte, 64<<10)
+	for i := range chunk {
+		chunk[i] = byte(i)
+	}
+	for remaining := size; remaining > 0; {
+		n := len(chunk)
+		if remaining < n {
+			n = remaining
+		}
+		if _, err := file.Write(chunk[:n]); err != nil {
+			t.Fatalf("Write() = %v", err)
+		}
+		remaining -= n
+	}
+	if err := file.Close(); err != nil {
+		t.Fatalf("Close() = %v", err)
+	}
+	spec, err := emit.Emit(emit.Request{
+		Source: "local://mirror", ModelID: "large", Version: "1", Format: "gguf",
+		ArtifactPath: artifactPath, Platform: "linux-amd64",
+	})
+	if err != nil {
+		t.Fatalf("emit.Emit() = %v", err)
+	}
+	bundlePath := filepath.Join(dir, "large.bundle")
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	if _, err := CreateContext(context.Background(), spec, bundlePath); err != nil {
+		t.Fatalf("CreateContext(large) = %v", err)
+	}
+	runtime.ReadMemStats(&after)
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 8<<20 {
+		t.Fatalf("CreateContext allocated %d bytes for %d-byte artifact", allocated, size)
+	}
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	if _, err := VerifyContext(context.Background(), bundlePath); err != nil {
+		t.Fatalf("VerifyContext(large) = %v", err)
+	}
+	runtime.ReadMemStats(&after)
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 8<<20 {
+		t.Fatalf("VerifyContext allocated %d bytes for %d-byte artifact", allocated, size)
+	}
+}
+
+func TestBundleTarValidationCapsAndNegatives(t *testing.T) {
+	spec := fixtureSpec(t)
+	dir := t.TempDir()
+
+	t.Run("oversized spec entry", func(t *testing.T) {
+		path := filepath.Join(dir, "oversized-spec.bundle")
+		file, err := os.Create(path)
+		if err != nil {
+			t.Fatalf("Create() = %v", err)
+		}
+		writer := tar.NewWriter(file)
+		header := &tar.Header{Name: specEntry, Mode: 0o600, Size: maxSpecBytes + 1, ModTime: time.Unix(0, 0).UTC()}
+		if err := writer.WriteHeader(header); err != nil {
+			t.Fatalf("WriteHeader() = %v", err)
+		}
+		_, _ = io.CopyN(writer, zeroReader{}, maxSpecBytes+1)
+		_ = writer.Close()
+		_ = file.Close()
+		if _, err := Verify(path); err == nil || !strings.Contains(err.Error(), "exceeds size limit") {
+			t.Fatalf("Verify(oversized spec) = %v", err)
+		}
+	})
+
+	t.Run("duplicate entry", func(t *testing.T) {
+		path := filepath.Join(dir, "duplicate.bundle")
+		file, err := os.Create(path)
+		if err != nil {
+			t.Fatalf("Create() = %v", err)
+		}
+		writer := tar.NewWriter(file)
+		data, err := marshalSpec(spec)
+		if err != nil {
+			t.Fatalf("marshalSpec() = %v", err)
+		}
+		if err := writeEntry(writer, specEntry, data); err != nil {
+			t.Fatalf("writeEntry() = %v", err)
+		}
+		if err := writeEntry(writer, specEntry, data); err != nil {
+			t.Fatalf("writeEntry() = %v", err)
+		}
+		_ = writer.Close()
+		_ = file.Close()
+		if _, err := Verify(path); err == nil || !strings.Contains(err.Error(), "duplicate") {
+			t.Fatalf("Verify(duplicate) = %v", err)
+		}
+	})
+
+	t.Run("artifact size mismatch", func(t *testing.T) {
+		path := filepath.Join(dir, "size-mismatch.bundle")
+		file, err := os.Create(path)
+		if err != nil {
+			t.Fatalf("Create() = %v", err)
+		}
+		writer := tar.NewWriter(file)
+		data, err := marshalSpec(spec)
+		if err != nil {
+			t.Fatalf("marshalSpec() = %v", err)
+		}
+		if err := writeEntry(writer, specEntry, data); err != nil {
+			t.Fatalf("writeEntry() = %v", err)
+		}
+		artifactBytes := []byte("too-long-artifact")
+		header := &tar.Header{Name: "artifacts/" + spec.Artifacts[0].ID, Mode: 0o600, Size: int64(len(artifactBytes)), ModTime: time.Unix(0, 0).UTC()}
+		if err := writer.WriteHeader(header); err != nil {
+			t.Fatalf("WriteHeader() = %v", err)
+		}
+		if _, err := writer.Write(artifactBytes); err != nil {
+			t.Fatalf("Write() = %v", err)
+		}
+		_ = writer.Close()
+		_ = file.Close()
+		if _, err := Verify(path); err == nil || !strings.Contains(err.Error(), "size does not match") {
+			t.Fatalf("Verify(size mismatch) = %v", err)
+		}
+	})
+
+	t.Run("too many entries", func(t *testing.T) {
+		path := filepath.Join(dir, "too-many.bundle")
+		file, err := os.Create(path)
+		if err != nil {
+			t.Fatalf("Create() = %v", err)
+		}
+		writer := tar.NewWriter(file)
+		header := &tar.Header{Name: "artifacts/x", Mode: 0o600, Size: 0, ModTime: time.Unix(0, 0).UTC()}
+		for i := 0; i <= maxTarEntries; i++ {
+			header.Name = "artifacts/a" + strconv.Itoa(i)
+			if err := writer.WriteHeader(header); err != nil {
+				t.Fatalf("WriteHeader(%d) = %v", i, err)
+			}
+		}
+		_ = writer.Close()
+		_ = file.Close()
+		if _, err := Verify(path); err == nil || !strings.Contains(err.Error(), "too many entries") {
+			t.Fatalf("Verify(too many) = %v", err)
+		}
+	})
+
+	t.Run("canceled verify and create", func(t *testing.T) {
+		validPath := filepath.Join(dir, "valid.bundle")
+		if _, err := Create(spec, validPath); err != nil {
+			t.Fatalf("Create() = %v", err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if _, err := VerifyContext(ctx, validPath); err == nil {
+			t.Fatal("VerifyContext(canceled) succeeded")
+		}
+		output := filepath.Join(dir, "canceled.bundle")
+		if _, err := CreateContext(ctx, spec, output); err == nil {
+			t.Fatal("CreateContext(canceled) succeeded")
+		}
+		if _, err := os.Stat(output); !os.IsNotExist(err) {
+			t.Fatalf("canceled CreateContext left output: %v", err)
+		}
+	})
+}
+
+type zeroReader struct{}
+
+func (zeroReader) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = 0
+	}
+	return len(p), nil
 }

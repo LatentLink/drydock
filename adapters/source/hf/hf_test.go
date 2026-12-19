@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LatentLink/drydock/registry"
 )
@@ -42,25 +43,32 @@ func TestParseAndFloatingRefusal(t *testing.T) {
 	if _, err := New(Config{Endpoint: "https://example.invalid?q=1"}); err == nil {
 		t.Fatal("New(endpoint with query) succeeded")
 	}
+	if _, err := New(Config{Endpoint: "http://example.invalid"}); err == nil {
+		t.Fatal("New(http endpoint without opt-in) succeeded")
+	}
+	if _, err := New(Config{Endpoint: "http://example.invalid", AllowInsecureHTTP: true}); err != nil {
+		t.Fatalf("New(http endpoint with explicit opt-in) = %v", err)
+	}
 }
 
 func TestResolveAndOpenWithOffsetAndAuth(t *testing.T) {
 	const secret = "super-secret-token"
 	hash := strings.Repeat("a", 64)
+	commit := strings.Repeat("1", 40)
 	var sawAuth string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sawAuth = r.Header.Get("Authorization")
 		switch r.URL.Path {
 		case "/api/models/org/model/revision/tag-v1":
-			_, _ = io.WriteString(w, `{"sha":"commitsha","siblings":[{"rfilename":"config.json","size":2,"lfs":{"oid":"`+hash+`","size":2}},{"rfilename":"model.gguf","size":4}]}`)
-		case "/org/model/resolve/commitsha/config.json":
+			_, _ = io.WriteString(w, `{"sha":"`+commit+`","siblings":[{"rfilename":"config.json","size":2,"lfs":{"oid":"`+hash+`","size":2}},{"rfilename":"model.gguf","size":4}]}`)
+		case "/org/model/resolve/" + commit + "/config.json":
 			if r.Header.Get("Range") == "bytes=1-" {
 				w.WriteHeader(http.StatusPartialContent)
 				_, _ = io.WriteString(w, "b")
 				return
 			}
 			_, _ = io.WriteString(w, "ab")
-		case "/org/model/resolve/commitsha/model.gguf":
+		case "/org/model/resolve/" + commit + "/model.gguf":
 			w.WriteHeader(http.StatusPartialContent)
 			_, _ = io.WriteString(w, "def")
 		default:
@@ -68,7 +76,7 @@ func TestResolveAndOpenWithOffsetAndAuth(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	source, err := New(Config{Endpoint: server.URL, TokenRef: "keyring://hf", Secrets: staticSecrets(secret)})
+	source, err := New(Config{Endpoint: server.URL, AllowInsecureHTTP: true, TokenRef: "keyring://hf", Secrets: staticSecrets(secret)})
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
@@ -83,7 +91,7 @@ func TestResolveAndOpenWithOffsetAndAuth(t *testing.T) {
 	if sawAuth != "Bearer "+secret {
 		t.Fatalf("Authorization = %q", sawAuth)
 	}
-	if resolved.ImmutableID != "commitsha" || resolved.RequestedRevision != "tag-v1" || len(resolved.Files) != 2 {
+	if resolved.ImmutableID != commit || resolved.RequestedRevision != "tag-v1" || len(resolved.Files) != 2 {
 		t.Fatalf("resolved = %+v", resolved)
 	}
 	var configFile registry.File
@@ -110,7 +118,33 @@ func TestResolveAndOpenWithOffsetAndAuth(t *testing.T) {
 	if _, err := source.Open(context.Background(), resolved, configFile, registry.OpenOptions{Offset: -1}); err == nil {
 		t.Fatal("Open(negative offset) succeeded")
 	}
-	// Offset with 200 response discards bytes; server returns 404 for model.gguf? handler gives 206; use another path not needed.
+}
+
+func TestResolveRejectsNonImmutableCommit(t *testing.T) {
+	for _, sha := range []string{"", "commitsha", strings.Repeat("a", 39), strings.Repeat("a", 41), strings.Repeat("g", 40), "../" + strings.Repeat("a", 37)} {
+		t.Run(sha, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, `{"sha":"`+sha+`","siblings":[{"rfilename":"config.json","size":2}]}`)
+			}))
+			defer server.Close()
+			source, err := New(Config{Endpoint: server.URL, AllowInsecureHTTP: true})
+			if err != nil {
+				t.Fatalf("New() = %v", err)
+			}
+			if _, err := source.Resolve(context.Background(), registry.Locator{Scheme: "hf", Reference: "org/model@tag"}); err == nil {
+				t.Fatal("Resolve(non-immutable commit) succeeded")
+			}
+		})
+	}
+	// Open also rejects non-40-hex resolved immutable ids.
+	source, _ := New(Config{Endpoint: "https://example.invalid"})
+	_, err := source.Open(context.Background(), registry.Resolved{
+		Locator: registry.Locator{Scheme: "hf", Reference: "org/model@tag"}, ImmutableID: "commitsha",
+		Files: []registry.File{{Path: "config.json"}},
+	}, registry.File{Path: "config.json"}, registry.OpenOptions{})
+	if err == nil {
+		t.Fatal("Open(non-immutable resolved) succeeded")
+	}
 }
 
 func TestErrorsDoNotLeakSecrets(t *testing.T) {
@@ -119,7 +153,7 @@ func TestErrorsDoNotLeakSecrets(t *testing.T) {
 		w.WriteHeader(http.StatusUnauthorized)
 	}))
 	defer server.Close()
-	source, err := New(Config{Endpoint: server.URL, TokenRef: "keyring://hf", Secrets: staticSecrets(secret)})
+	source, err := New(Config{Endpoint: server.URL, AllowInsecureHTTP: true, TokenRef: "keyring://hf", Secrets: staticSecrets(secret)})
 	if err != nil {
 		t.Fatalf("New() = %v", err)
 	}
@@ -130,16 +164,105 @@ func TestErrorsDoNotLeakSecrets(t *testing.T) {
 	if strings.Contains(err.Error(), secret) {
 		t.Fatalf("error leaked secret: %v", err)
 	}
-	var sourceErr *registry.Error
 	if !strings.Contains(err.Error(), "unauthorized") {
 		t.Fatalf("error = %v, want unauthorized", err)
 	}
-	_ = sourceErr
-	// Missing credential resolver also fails closed without secret.
-	source, _ = New(Config{Endpoint: server.URL, TokenRef: "keyring://hf"})
+	source, _ = New(Config{Endpoint: server.URL, AllowInsecureHTTP: true, TokenRef: "keyring://hf"})
 	if _, err := source.Resolve(context.Background(), registry.Locator{Scheme: "hf", Reference: "org/model@abc"}); err == nil {
 		t.Fatal("Resolve(missing resolver) succeeded")
 	}
+}
+
+func TestHTTPHeaderAndIdleReadTimeouts(t *testing.T) {
+	commit := strings.Repeat("2", 40)
+	hash := strings.Repeat("b", 64)
+	t.Run("response header timeout", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			time.Sleep(150 * time.Millisecond)
+			_, _ = io.WriteString(w, `{"sha":"`+commit+`","siblings":[{"rfilename":"a.bin","size":1}]}`)
+		}))
+		defer server.Close()
+		source, err := New(Config{Endpoint: server.URL, AllowInsecureHTTP: true, ResponseHeaderTimeout: 30 * time.Millisecond, IdleReadTimeout: time.Second})
+		if err != nil {
+			t.Fatalf("New() = %v", err)
+		}
+		if _, err := source.Resolve(context.Background(), registry.Locator{Scheme: "hf", Reference: "org/model@tag"}); err == nil {
+			t.Fatal("Resolve(header timeout) succeeded")
+		}
+	})
+	t.Run("idle read timeout is not a whole-response timeout", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/api/models/org/model/revision/tag":
+				_, _ = io.WriteString(w, `{"sha":"`+commit+`","siblings":[{"rfilename":"a.bin","size":5,"lfs":{"oid":"`+hash+`","size":5}}]}`)
+			case "/org/model/resolve/" + commit + "/a.bin":
+				flusher, _ := w.(http.Flusher)
+				for _, chunk := range []string{"a", "b", "c", "d", "e"} {
+					_, _ = io.WriteString(w, chunk)
+					if flusher != nil {
+						flusher.Flush()
+					}
+					time.Sleep(20 * time.Millisecond)
+				}
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer server.Close()
+		// Each gap (20ms) is below the 80ms idle timeout even though total
+		// streaming time exceeds it; streaming must not be truncated.
+		source, err := New(Config{Endpoint: server.URL, AllowInsecureHTTP: true, ResponseHeaderTimeout: time.Second, IdleReadTimeout: 80 * time.Millisecond})
+		if err != nil {
+			t.Fatalf("New() = %v", err)
+		}
+		resolved, err := source.Resolve(context.Background(), registry.Locator{Scheme: "hf", Reference: "org/model@tag"})
+		if err != nil {
+			t.Fatalf("Resolve() = %v", err)
+		}
+		reader, err := source.Open(context.Background(), resolved, resolved.Files[0], registry.OpenOptions{})
+		if err != nil {
+			t.Fatalf("Open() = %v", err)
+		}
+		data, err := io.ReadAll(reader)
+		_ = reader.Close()
+		if err != nil || string(data) != "abcde" {
+			t.Fatalf("Open(body) = %q, %v", data, err)
+		}
+	})
+	t.Run("stalled body fails idle timeout", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/api/models/org/model/revision/tag":
+				_, _ = io.WriteString(w, `{"sha":"`+commit+`","siblings":[{"rfilename":"a.bin","size":5,"lfs":{"oid":"`+hash+`","size":5}}]}`)
+			case "/org/model/resolve/" + commit + "/a.bin":
+				_, _ = io.WriteString(w, "a")
+				if flusher, ok := w.(http.Flusher); ok {
+					flusher.Flush()
+				}
+				time.Sleep(150 * time.Millisecond)
+				_, _ = io.WriteString(w, "bcde")
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer server.Close()
+		source, err := New(Config{Endpoint: server.URL, AllowInsecureHTTP: true, ResponseHeaderTimeout: time.Second, IdleReadTimeout: 30 * time.Millisecond})
+		if err != nil {
+			t.Fatalf("New() = %v", err)
+		}
+		resolved, err := source.Resolve(context.Background(), registry.Locator{Scheme: "hf", Reference: "org/model@tag"})
+		if err != nil {
+			t.Fatalf("Resolve() = %v", err)
+		}
+		reader, err := source.Open(context.Background(), resolved, resolved.Files[0], registry.OpenOptions{})
+		if err != nil {
+			t.Fatalf("Open() = %v", err)
+		}
+		if _, err := io.ReadAll(reader); err == nil {
+			t.Fatal("stalled body did not time out")
+		}
+		_ = reader.Close()
+	})
 }
 
 func TestNormalizeDigestAndHelpers(t *testing.T) {
@@ -153,6 +276,9 @@ func TestNormalizeDigestAndHelpers(t *testing.T) {
 	}
 	if got := escapePath("/a b/c"); got != "a%20b/c" {
 		t.Fatalf("escapePath() = %q", got)
+	}
+	if !isCommitSHA(strings.Repeat("a", 40)) || isCommitSHA("short") || isCommitSHA(strings.Repeat("A", 40)) {
+		t.Fatal("isCommitSHA() unexpected")
 	}
 	if statusError(http.StatusOK, "op") != nil || statusError(http.StatusForbidden, "op") == nil || statusError(http.StatusNotFound, "op") == nil || statusError(http.StatusServiceUnavailable, "op") == nil || statusError(http.StatusRequestedRangeNotSatisfiable, "op") == nil || statusError(http.StatusBadRequest, "op") == nil {
 		t.Fatal("statusError mapping unexpected")

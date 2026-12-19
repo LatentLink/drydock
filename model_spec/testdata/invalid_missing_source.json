@@ -11,12 +11,14 @@
   "tokenizer": {
     "name": "tokenizer",
     "version": "model",
-    "vocab_size": 32000
+    "vocab_size": 32000,
+    "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
   },
   "chat_template": {
     "name": "chat-template",
     "version": "model",
-    "format": "jinja"
+    "format": "jinja",
+    "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
   },
   "license": {
     "spdx": "Apache-2.0",

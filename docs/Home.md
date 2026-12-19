@@ -23,7 +23,7 @@ Drydock is **not** an inference runtime, policy engine, coordinator, controller,
 
 ## Status
 
-D0–D3 are implemented: `model_spec`, `registry` source port + HF/local/static-URL adapters, `cache`, `verify`, `inspect`, `convert`, `emit`, `bundle`, and `cmd/drydock` validate/emit/bundle/prepare/fetch/verify with offline Convoy validation evidence. D4 delivered standalone `env:`/`file:` credentials and private HF-compatible fetch/prepare; remaining D4 backlog (DD-REQ-014–018) is deferred pending prioritization.
+D0–D3 are implemented: `model_spec`, `registry` source port + HF/local/static-URL adapters, `cache`, `verify`, `inspect`, `convert`, `emit`, `bundle`, and `cmd/drydock` validate/emit/bundle/prepare/fetch/verify with offline Convoy validation evidence. D4 delivered standalone `env:`/`file:` credentials, private HF-compatible fetch/prepare, and 2026-12-19 non-PASO audit remediation (streaming/bounded artifact handling, HTTP header/idle-read timeouts, cache locking/fsync/incremental quota, CLI-wired pinned GGUF conversion, metadata digest pinning, HF HTTPS/40-hex commit validation); remaining D4 backlog (DD-REQ-014–020) is deferred pending prioritization.
 
 Core related projects:
 

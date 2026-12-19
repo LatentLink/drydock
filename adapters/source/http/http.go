@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
 	nethttp "net/http"
 	"net/url"
 	"path"
@@ -18,11 +19,16 @@ import (
 	"github.com/LatentLink/drydock/registry"
 )
 
-const defaultTimeout = 5 * time.Minute
+const (
+	defaultResponseHeaderTimeout = 5 * time.Minute
+	defaultIdleReadTimeout       = 5 * time.Minute
+)
 
 // Config configures the static HTTPS source adapter.
 type Config struct {
-	Client *nethttp.Client
+	Client                *nethttp.Client
+	ResponseHeaderTimeout time.Duration
+	IdleReadTimeout       time.Duration
 }
 
 // Source implements registry.Source for static https:// URLs with explicit
@@ -35,7 +41,15 @@ type Source struct {
 func New(cfg Config) *Source {
 	client := cfg.Client
 	if client == nil {
-		client = &nethttp.Client{Timeout: defaultTimeout}
+		headerTimeout := cfg.ResponseHeaderTimeout
+		if headerTimeout <= 0 {
+			headerTimeout = defaultResponseHeaderTimeout
+		}
+		idleTimeout := cfg.IdleReadTimeout
+		if idleTimeout <= 0 {
+			idleTimeout = defaultIdleReadTimeout
+		}
+		client = newHTTPClient(headerTimeout, idleTimeout)
 	}
 	return &Source{client: client}
 }
@@ -187,4 +201,51 @@ func statusError(code int) error {
 		return registry.Errorf(registry.ErrorUnavailable, "https.open", "source returned status %d", code)
 	}
 	return nil
+}
+
+type idleTimeoutConn struct {
+	net.Conn
+	timeout time.Duration
+}
+
+func (c *idleTimeoutConn) Read(data []byte) (int, error) {
+	if c.timeout > 0 {
+		if err := c.SetReadDeadline(time.Now().Add(c.timeout)); err != nil {
+			return 0, err
+		}
+	}
+	return c.Conn.Read(data)
+}
+
+func (c *idleTimeoutConn) Write(data []byte) (int, error) {
+	if c.timeout > 0 {
+		if err := c.SetWriteDeadline(time.Now().Add(c.timeout)); err != nil {
+			return 0, err
+		}
+	}
+	return c.Conn.Write(data)
+}
+
+func newHTTPClient(headerTimeout, idleTimeout time.Duration) *nethttp.Client {
+	dialer := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
+	transport := &nethttp.Transport{
+		Proxy: nethttp.ProxyFromEnvironment,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			conn, err := dialer.DialContext(ctx, network, addr)
+			if err != nil {
+				return nil, err
+			}
+			if idleTimeout > 0 {
+				return &idleTimeoutConn{Conn: conn, timeout: idleTimeout}, nil
+			}
+			return conn, nil
+		},
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          16,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   15 * time.Second,
+		ExpectContinueTimeout: time.Second,
+		ResponseHeaderTimeout: headerTimeout,
+	}
+	return &nethttp.Client{Transport: transport}
 }

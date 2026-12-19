@@ -77,9 +77,17 @@ func (s Spec) Validate() error {
 		if s.Tokenizer.VocabSize < 0 {
 			return fmt.Errorf("model_spec: tokenizer.vocab_size must be non-negative")
 		}
+		if err := validateSHA256("tokenizer.digest", s.Tokenizer.Digest); err != nil {
+			return err
+		}
 	}
-	if s.ChatTemplate != nil && strings.TrimSpace(s.ChatTemplate.Name) == "" {
-		return fmt.Errorf("model_spec: chat_template.name must not be empty when chat_template is set")
+	if s.ChatTemplate != nil {
+		if strings.TrimSpace(s.ChatTemplate.Name) == "" {
+			return fmt.Errorf("model_spec: chat_template.name must not be empty when chat_template is set")
+		}
+		if err := validateSHA256("chat_template.digest", s.ChatTemplate.Digest); err != nil {
+			return err
+		}
 	}
 	if s.License != nil && strings.TrimSpace(s.License.SPDX) == "" && strings.TrimSpace(s.License.Name) == "" {
 		return fmt.Errorf("model_spec: license must set spdx or name when license is present")

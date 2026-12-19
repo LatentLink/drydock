@@ -50,6 +50,8 @@ func TestDecodeInvalidFixtures(t *testing.T) {
 		{"invalid_hash_format.json", "sha256:<64-hex>"},
 		{"invalid_missing_source.json", "source must not be empty"},
 		{"invalid_no_artifacts.json", "artifacts must not be empty"},
+		{"invalid_missing_tokenizer_digest.json", "tokenizer.digest"},
+		{"invalid_chat_template_digest.json", "chat_template.digest"},
 	}
 	for _, test := range tests {
 		t.Run(test.file, func(t *testing.T) {
@@ -179,6 +181,16 @@ func TestValidateRejectsInvalidMetadataAndArtifacts(t *testing.T) {
 			name:    "tokenizer negative vocab",
 			mutate:  func(s *Spec) { s.Tokenizer.VocabSize = -1 },
 			wantErr: "tokenizer.vocab_size must be non-negative",
+		},
+		{
+			name:    "tokenizer missing digest",
+			mutate:  func(s *Spec) { s.Tokenizer.Digest = "" },
+			wantErr: "tokenizer.digest",
+		},
+		{
+			name:    "chat template invalid digest",
+			mutate:  func(s *Spec) { s.ChatTemplate.Digest = "sha256:short" },
+			wantErr: "chat_template.digest",
 		},
 		{
 			name:    "chat template empty name",

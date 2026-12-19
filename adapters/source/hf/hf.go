@@ -5,27 +5,36 @@
 package hf
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/LatentLink/drydock/registry"
 )
 
-const defaultEndpoint = "https://huggingface.co"
+const (
+	defaultEndpoint              = "https://huggingface.co"
+	defaultResponseHeaderTimeout = 2 * time.Minute
+	defaultIdleReadTimeout       = 2 * time.Minute
+)
 
 // Config configures the Hugging Face source adapter.
 type Config struct {
-	Endpoint string
-	TokenRef string
-	Secrets  registry.SecretResolver
-	Client   *http.Client
+	Endpoint              string
+	TokenRef              string
+	Secrets               registry.SecretResolver
+	Client                *http.Client
+	AllowInsecureHTTP     bool
+	ResponseHeaderTimeout time.Duration
+	IdleReadTimeout       time.Duration
 }
 
 // Source implements registry.Source for hf:// locators.
@@ -36,7 +45,8 @@ type Source struct {
 	client   *http.Client
 }
 
-// New constructs a Hugging Face source adapter.
+// New constructs a Hugging Face source adapter. HTTPS endpoints are required
+// unless AllowInsecureHTTP is explicitly set (for local testing only).
 func New(cfg Config) (*Source, error) {
 	endpoint := strings.TrimRight(strings.TrimSpace(cfg.Endpoint), "/")
 	if endpoint == "" {
@@ -44,14 +54,25 @@ func New(cfg Config) (*Source, error) {
 	}
 	parsed, err := url.Parse(endpoint)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return nil, registry.NewError(registry.ErrorInvalidLocator, "hf.configure", "endpoint must be an http(s) URL")
+		return nil, registry.NewError(registry.ErrorInvalidLocator, "hf.configure", "endpoint must be an https URL (or explicit http opt-in)")
+	}
+	if parsed.Scheme == "http" && !cfg.AllowInsecureHTTP {
+		return nil, registry.NewError(registry.ErrorInvalidLocator, "hf.configure", "insecure http endpoint requires explicit opt-in")
 	}
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return nil, registry.NewError(registry.ErrorInvalidLocator, "hf.configure", "endpoint must not contain userinfo/query/fragment")
 	}
 	client := cfg.Client
 	if client == nil {
-		client = &http.Client{Timeout: 2 * time.Minute}
+		headerTimeout := cfg.ResponseHeaderTimeout
+		if headerTimeout <= 0 {
+			headerTimeout = defaultResponseHeaderTimeout
+		}
+		idleTimeout := cfg.IdleReadTimeout
+		if idleTimeout <= 0 {
+			idleTimeout = defaultIdleReadTimeout
+		}
+		client = newHTTPClient(headerTimeout, idleTimeout)
 	}
 	return &Source{
 		endpoint: endpoint,
@@ -113,9 +134,9 @@ func (s *Source) Resolve(ctx context.Context, locator registry.Locator) (registr
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&payload); err != nil {
 		return registry.Resolved{}, registry.NewError(registry.ErrorIntegrity, "hf.resolve", "invalid hub revision response")
 	}
-	commit := strings.TrimSpace(payload.SHA)
-	if commit == "" {
-		return registry.Resolved{}, registry.NewError(registry.ErrorIntegrity, "hf.resolve", "hub response did not include an immutable commit")
+	commit := strings.ToLower(strings.TrimSpace(payload.SHA))
+	if !isCommitSHA(commit) {
+		return registry.Resolved{}, registry.NewError(registry.ErrorIntegrity, "hf.resolve", "hub response did not include an immutable 40-hex commit")
 	}
 	files := make([]registry.File, 0, len(payload.Siblings))
 	seen := make(map[string]struct{}, len(payload.Siblings))
@@ -142,7 +163,7 @@ func (s *Source) Resolve(ctx context.Context, locator registry.Locator) (registr
 		}
 		files = append(files, file)
 	}
-	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
+	slices.SortFunc(files, func(a, b registry.File) int { return cmp.Compare(a.Path, b.Path) })
 	resolved := registry.Resolved{
 		Locator:           registry.Locator{Scheme: "hf", Reference: org + "/" + repo + "@" + commit},
 		RequestedRevision: revision,
@@ -161,7 +182,7 @@ func (s *Source) Open(ctx context.Context, resolved registry.Resolved, file regi
 	if opts.Offset < 0 {
 		return nil, registry.NewError(registry.ErrorInvalidLocator, "hf.open", "offset must be non-negative")
 	}
-	if resolved.Locator.Scheme != "hf" || resolved.ImmutableID == "" {
+	if resolved.Locator.Scheme != "hf" || !isCommitSHA(resolved.ImmutableID) {
 		return nil, registry.NewError(registry.ErrorInvalidLocator, "hf.open", "invalid resolved source")
 	}
 	var org, repo, _ string
@@ -262,6 +283,10 @@ func normalizeDigest(oid string) (string, error) {
 	return "sha256:" + value, nil
 }
 
+func isCommitSHA(value string) bool {
+	return len(value) == 40 && strings.Trim(value, "0123456789abcdef") == ""
+}
+
 func escapePath(path string) string {
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	for i := range parts {
@@ -286,6 +311,53 @@ func statusError(code int, op string) error {
 		return registry.Errorf(registry.ErrorUnavailable, op, "source returned status %d", code)
 	}
 	return nil
+}
+
+type idleTimeoutConn struct {
+	net.Conn
+	timeout time.Duration
+}
+
+func (c *idleTimeoutConn) Read(data []byte) (int, error) {
+	if c.timeout > 0 {
+		if err := c.SetReadDeadline(time.Now().Add(c.timeout)); err != nil {
+			return 0, err
+		}
+	}
+	return c.Conn.Read(data)
+}
+
+func (c *idleTimeoutConn) Write(data []byte) (int, error) {
+	if c.timeout > 0 {
+		if err := c.SetWriteDeadline(time.Now().Add(c.timeout)); err != nil {
+			return 0, err
+		}
+	}
+	return c.Conn.Write(data)
+}
+
+func newHTTPClient(headerTimeout, idleTimeout time.Duration) *http.Client {
+	dialer := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
+	transport := &http.Transport{
+		Proxy: http.ProxyFromEnvironment,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			conn, err := dialer.DialContext(ctx, network, addr)
+			if err != nil {
+				return nil, err
+			}
+			if idleTimeout > 0 {
+				return &idleTimeoutConn{Conn: conn, timeout: idleTimeout}, nil
+			}
+			return conn, nil
+		},
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          16,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   15 * time.Second,
+		ExpectContinueTimeout: time.Second,
+		ResponseHeaderTimeout: headerTimeout,
+	}
+	return &http.Client{Transport: transport}
 }
 
 type revisionResponse struct {

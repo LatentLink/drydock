@@ -15,10 +15,10 @@ func TestInspectDirValidTextModel(t *testing.T) {
 	if !meta.TextOnly || meta.ModelType != "llama" || meta.Architecture != "LlamaForCausalLM" || meta.VocabSize != 32000 {
 		t.Fatalf("metadata = %+v", meta)
 	}
-	if meta.Tokenizer == nil || meta.Tokenizer.Name != "LlamaTokenizer" || meta.Tokenizer.VocabSize != 32000 {
+	if meta.Tokenizer == nil || meta.Tokenizer.Name != "LlamaTokenizer" || meta.Tokenizer.VocabSize != 32000 || meta.Tokenizer.Digest == "" {
 		t.Fatalf("tokenizer = %+v", meta.Tokenizer)
 	}
-	if meta.ChatTemplate == nil || meta.ChatTemplate.Name != "chat_template" || meta.ChatTemplate.Format != "jinja" {
+	if meta.ChatTemplate == nil || meta.ChatTemplate.Name != "chat_template" || meta.ChatTemplate.Format != "jinja" || meta.ChatTemplate.Digest == "" {
 		t.Fatalf("chat template = %+v", meta.ChatTemplate)
 	}
 	if meta.License == nil || meta.License.SPDX != "Apache-2.0" {

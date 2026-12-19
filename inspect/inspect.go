@@ -5,9 +5,12 @@ package inspect
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"strings"
@@ -125,6 +128,7 @@ func textOnlyGuard(config configFile) error {
 
 func inspectTokenizer(fsys fs.FS, config configFile, configData []byte) (*model_spec.Tokenizer, *model_spec.ChatTemplate, error) {
 	var tokenizerConfig *tokenizerConfigFile
+	var tokenizerConfigData []byte
 	if data, found, err := readOptional(fsys, "tokenizer_config.json"); err != nil {
 		return nil, nil, err
 	} else if found {
@@ -133,6 +137,7 @@ func inspectTokenizer(fsys fs.FS, config configFile, configData []byte) (*model_
 			return nil, nil, errors.New("inspect: tokenizer_config.json is malformed")
 		}
 		tokenizerConfig = &parsed
+		tokenizerConfigData = data
 	}
 	_, tokenizerJSONErr := fs.Stat(fsys, "tokenizer.json")
 	tokenizerJSONExists := tokenizerJSONErr == nil
@@ -141,9 +146,13 @@ func inspectTokenizer(fsys fs.FS, config configFile, configData []byte) (*model_
 	}
 	var tokenizer *model_spec.Tokenizer
 	if tokenizerConfig != nil && strings.TrimSpace(tokenizerConfig.TokenizerClass) != "" {
-		tokenizer = &model_spec.Tokenizer{Name: tokenizerConfig.TokenizerClass, VocabSize: config.VocabSize}
+		tokenizer = &model_spec.Tokenizer{Name: tokenizerConfig.TokenizerClass, VocabSize: config.VocabSize, Digest: digestBytes(tokenizerConfigData)}
 	} else if tokenizerJSONExists {
-		tokenizer = &model_spec.Tokenizer{Name: "tokenizer", VocabSize: config.VocabSize}
+		tokenizerDigest, err := hashFSFile(fsys, "tokenizer.json")
+		if err != nil {
+			return nil, nil, errors.New("inspect: cannot hash tokenizer.json")
+		}
+		tokenizer = &model_spec.Tokenizer{Name: "tokenizer", VocabSize: config.VocabSize, Digest: tokenizerDigest}
 	}
 
 	fileTemplate, templateFound, err := readOptional(fsys, "chat_template.jinja")
@@ -170,9 +179,9 @@ func inspectTokenizer(fsys fs.FS, config configFile, configData []byte) (*model_
 	var chatTemplate *model_spec.ChatTemplate
 	switch {
 	case fileTemplateValue != "":
-		chatTemplate = &model_spec.ChatTemplate{Name: "chat_template", Format: "jinja"}
+		chatTemplate = &model_spec.ChatTemplate{Name: "chat_template", Format: "jinja", Digest: digestBytes(fileTemplate)}
 	case configTemplate != "":
-		chatTemplate = &model_spec.ChatTemplate{Name: "tokenizer_config", Format: "jinja"}
+		chatTemplate = &model_spec.ChatTemplate{Name: "tokenizer_config", Format: "jinja", Digest: digestBytes(tokenizerConfigData)}
 	}
 	_ = configData
 	return tokenizer, chatTemplate, nil
@@ -226,6 +235,24 @@ func frontmatterLicense(content string) string {
 		return strings.Trim(strings.TrimSpace(value), `"'`)
 	}
 	return ""
+}
+
+func digestBytes(data []byte) string {
+	sum := sha256.Sum256(data)
+	return "sha256:" + hex.EncodeToString(sum[:])
+}
+
+func hashFSFile(fsys fs.FS, name string) (string, error) {
+	file, err := fsys.Open(name)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	hasher := sha256.New()
+	if _, err := io.Copy(hasher, file); err != nil {
+		return "", err
+	}
+	return "sha256:" + hex.EncodeToString(hasher.Sum(nil)), nil
 }
 
 func readLimited(fsys fs.FS, name string) ([]byte, error) {

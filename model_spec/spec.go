@@ -50,6 +50,7 @@ type Tokenizer struct {
 	Name      string `json:"name"`
 	Version   string `json:"version,omitempty"`
 	VocabSize int    `json:"vocab_size"`
+	Digest    string `json:"digest"`
 }
 
 // ChatTemplate records model chat-template metadata.
@@ -57,6 +58,7 @@ type ChatTemplate struct {
 	Name    string `json:"name"`
 	Version string `json:"version,omitempty"`
 	Format  string `json:"format,omitempty"`
+	Digest  string `json:"digest"`
 }
 
 // License records model license metadata.
